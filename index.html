@@ -153,7 +153,19 @@ h3{font-size:15px;margin:0 0 10px}
 .check{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 .check:first-of-type{border-top:0}
 .check input{width:18px;height:18px;accent-color:var(--accent);margin-top:1px;flex:none}
-.check.done span{color:var(--muted);text-decoration:line-through}
+.check.done .ct{color:var(--muted);text-decoration:line-through}
+.check .ct{flex:1;min-width:0;overflow-wrap:anywhere}
+.ck-act{display:flex;gap:2px;opacity:0;transition:opacity .15s;flex:none}
+.check:hover .ck-act,.check:focus-within .ck-act{opacity:1}
+@media (hover:none){.ck-act{opacity:.6}}
+.ckb{width:28px;height:28px;border:0;border-radius:7px;background:none;color:var(--muted);font-size:16px;line-height:1;display:grid;place-items:center}
+.ckb:hover{background:var(--surface2);color:var(--text)}
+.ck-edit{flex:1;min-width:0;border:1px solid var(--accent);border-radius:8px;padding:5px 8px;background:var(--surface)}
+.ck-add{display:flex;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.ck-add input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface)}
+.toast{display:flex;align-items:center;gap:14px}
+.toast-act{background:none;border:0;color:var(--accent);font-weight:700;padding:0}
+:root[data-theme="dark"] .toast-act{color:#0f766e}
 .doc{display:flex;align-items:center;gap:12px;padding:10px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px}
 .doc .ic{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;font-size:11px;font-weight:800;color:#fff;flex:none}
 .doc .dn{flex:1;min-width:0;font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -326,7 +338,7 @@ table.pva th.n{text-align:right}
 <div id="root"></div>
 <script src="research-tracker-core.js"></script>
 <script>
-var APP_VERSION = 'v0.1';
+var APP_VERSION = 'v0.2';
 var CLIENT_NAME = 'Your Research Unit';
 var db = null;
 var demoOpen = false;
@@ -370,10 +382,16 @@ function slipText(d) {
   var a = Math.abs(d), s = a < 14 ? a + (a === 1 ? ' day' : ' days') : Math.round(a / 7) + ' weeks';
   return s + (d > 0 ? ' late' : ' early');
 }
-function toast(msg) {
+function toast(msg, actionLabel, action) {
   var old = document.querySelector('.toast'); if (old) old.remove();
-  var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t);
-  setTimeout(function () { t.remove(); }, 3200);
+  var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  if (actionLabel) {
+    var b = document.createElement('button'); b.className = 'toast-act'; b.textContent = actionLabel;
+    b.onclick = function () { t.remove(); action(); };
+    t.appendChild(b);
+  }
+  document.body.appendChild(t);
+  setTimeout(function () { t.remove(); }, actionLabel ? 6000 : 3200);
 }
 var ICON = {
   logo: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8.5 13l2.5 2.5 5-5"/></svg>',
@@ -598,9 +616,14 @@ function phaseTab(p, idx) {
   html += '<div class="m"><small>' + (ph.status === 'done' ? 'Result' : 'Time') + '</small>' + timeBox + '</div>';
   html += '</div></section>';
   // checklist
-  html += '<section class="card"><h3>Checklist</h3>' + ph.checklist.map(function (c, i) {
-    return '<label class="check' + (c.done ? ' done' : '') + '"><input type="checkbox" ' + (c.done ? 'checked' : '') + (canEdit ? '' : ' disabled') + ' onchange="toggleCheck(\'' + ph.id + '\',' + i + ')"><span>' + esc(c.text) + '</span></label>';
-  }).join('') + '</section>';
+  html += '<section class="card"><div class="row between"><h3 style="margin:0">Checklist</h3>' + (ph.checklist.length ? '<span class="small muted">' + ph.checklist.filter(function (c) { return c.done; }).length + ' of ' + ph.checklist.length + ' done</span>' : '') + '</div><div style="margin-top:8px">' +
+    (ph.checklist.length ? '' : '<div class="small muted" style="padding:6px 0">No items yet.' + (canEdit ? ' Add the first one below.' : '') + '</div>') +
+    ph.checklist.map(function (c, i) {
+      return '<div class="check' + (c.done ? ' done' : '') + '" id="ck-' + i + '"><input type="checkbox" aria-label="Done" ' + (c.done ? 'checked' : '') + (canEdit ? '' : ' disabled') + ' onchange="toggleCheck(\'' + ph.id + '\',' + i + ')"><span class="ct">' + esc(c.text) + '</span>' +
+        (canEdit ? '<span class="ck-act"><button class="ckb" onclick="editItem(\'' + ph.id + '\',' + i + ')" aria-label="Rename item" title="Rename">&#9998;</button><button class="ckb" onclick="removeItem(\'' + ph.id + '\',' + i + ')" aria-label="Remove item" title="Remove">&times;</button></span>' : '') + '</div>';
+    }).join('') + '</div>' +
+    (canEdit ? '<div class="ck-add"><input type="text" id="ck-new" maxlength="' + RT.MAX_ITEM + '" placeholder="Add an item" onkeydown="if(event.key===\'Enter\'){event.preventDefault();addItem(\'' + ph.id + '\')}"><button class="btn sm" onclick="addItem(\'' + ph.id + '\')">' + ICON.plus + ' Add</button></div>' : '') +
+    '</section>';
   // documents
   var docs = db.documents.filter(function (d) { return d.phase_id === ph.id; });
   html += '<section class="card"><div class="row between"><h3 style="margin:0">Documents</h3>' + (canEdit ? '<button class="btn sm" onclick="addDoc(\'' + ph.id + '\')">' + ICON.plus + ' Add document</button>' : '') + '</div><div style="margin-top:12px">' +
@@ -644,6 +667,42 @@ function noteRow(n) {
   return '<div class="note-item"><div class="nic ' + n.type + '">' + NOTE_ICON[n.type] + '</div><div><div>' + esc(n.text) + '</div><div class="small muted">' + fmtStamp(n.created_at) + (n.for_user_ids.indexOf(me().id) >= 0 ? ' &middot; <b style="color:var(--accent-2)">For you</b>' : '') + '</div></div></div>';
 }
 function toggleCheck(phId, i) { var ph = RT.phaseById(db, phId); ph.checklist[i].done = !ph.checklist[i].done; persist(); render(); }
+function addItem(phId) {
+  var inp = document.getElementById('ck-new'), r = RT.addChecklistItem(db, phId, inp.value, me().id);
+  if (!r.ok) { if (inp.value.trim()) toast(r.error); inp.focus(); return; }
+  persist(); render();
+  var n = document.getElementById('ck-new'); if (n) n.focus();
+}
+function editItem(phId, i) {
+  var row = document.getElementById('ck-' + i), span = row.querySelector('.ct'), old = RT.phaseById(db, phId).checklist[i].text, done = false;
+  var inp = document.createElement('input');
+  inp.type = 'text'; inp.className = 'ck-edit'; inp.value = old; inp.maxLength = RT.MAX_ITEM; inp.setAttribute('aria-label', 'Item text');
+  function finish(save) {
+    if (done) return; done = true;
+    if (save && inp.value.trim() !== old) {
+      var r = RT.renameChecklistItem(db, phId, i, inp.value, me().id);
+      if (r.ok) persist(); else toast(r.error);
+    }
+    render();
+  }
+  inp.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
+  });
+  inp.addEventListener('blur', function () { finish(true); });
+  span.replaceWith(inp); row.querySelector('.ck-act').style.display = 'none';
+  inp.focus(); inp.select();
+}
+function removeItem(phId, i) {
+  var item = RT.phaseById(db, phId).checklist[i];
+  var r = RT.removeChecklistItem(db, phId, i, me().id);
+  if (!r.ok) { toast(r.error); return; }
+  persist(); render();
+  toast('Item removed', 'Undo', function () {
+    var list = RT.phaseById(db, phId).checklist;
+    list.splice(Math.min(i, list.length), 0, item); persist(); render();
+  });
+}
 function saveNotes(phId, v) { RT.phaseById(db, phId).notes = v; clearTimeout(noteTimer); noteTimer = setTimeout(persist, 400); }
 function driveDoc() { toast('Opens in Google Drive in the full version'); }
 function addDoc(phId) {

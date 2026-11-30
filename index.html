@@ -402,19 +402,29 @@ h1{font-size:28px}
 :root[data-theme="dark"] .toast-act{color:var(--on-ink)}
 .demobar{background:#1f1d1a;border-radius:6px}
 .legend i{border-radius:1px}
+.archived-tog{margin-top:22px;color:var(--muted)}
+.folders.archived .folder{opacity:.72}
+.banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:0;background:var(--surface);padding:10px 14px;margin-bottom:16px;font-size:13.5px}
+.setting{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--line)}
+.setting:first-of-type{border-top:0}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.danger-fill{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.danger-fill:hover{background:var(--bad);opacity:.88}
+@media (max-width:520px){.mfoot{flex-wrap:wrap}.mfoot .btn{flex:1 1 auto;justify-content:center}}
 </style>
 </head>
 <body>
 <div id="root"></div>
 <script src="research-tracker-core.js"></script>
 <script>
-var APP_VERSION = 'v0.3';
+var APP_VERSION = 'v0.4';
 var CLIENT_NAME = 'Your Research Unit';
 var db = null;
 var demoOpen = false;
 var aiState = { loading: {}, open: {} };
 var noteTimer = null;
 var chatFilter = 0;
+var showArchived = false;
 var suppressChatRead = false; // a View as switch should not count as reading the chat
 
 /* ---------- utilities ---------- */
@@ -556,7 +566,8 @@ function signOut() { db.meta.current_user_id = null; persist(); location.hash = 
 
 /* ---------- home ---------- */
 function homeView() {
-  var u = me(), projects = myProjects();
+  var u = me(), all = myProjects();
+  var projects = all.filter(function (p) { return !p.archived; }), archived = all.filter(function (p) { return p.archived; });
   var mine = [];
   projects.forEach(function (p) {
     RT.projectPhases(db, p.id).forEach(function (ph) {
@@ -578,6 +589,10 @@ function homeView() {
   html += '<div class="row between"><h2 style="margin:0">Projects</h2><button class="btn primary" onclick="newProject()">' + ICON.plus + ' New project</button></div>';
   if (!projects.length) html += '<div class="empty">You are not on any project yet.</div>';
   html += '<div class="folders">' + projects.map(folderCard).join('') + '</div>';
+  if (archived.length) {
+    html += '<button class="btn ghost archived-tog" onclick="showArchived=!showArchived;render()">Archived (' + archived.length + ') ' + (showArchived ? '&#9662;' : '&#9656;') + '</button>';
+    if (showArchived) html += '<div class="folders archived">' + archived.map(folderCard).join('') + '</div>';
+  }
   return html;
 }
 function folderCard(p) {
@@ -638,6 +653,8 @@ function projectView(r) {
   html += '<div class="ph-head"><div><div class="row" style="flex-wrap:wrap;margin-bottom:8px"><span class="chip type">' + esc(typeLabel(p.type)) + '</span>' + chip(s.status) + '</div><h1>' + esc(p.title) + '</h1>' +
     '<div class="muted small">Lead: ' + esc(lead.name) + ' &middot; ' + members(p.id).length + ' members &middot; ' + (s.status === 'completed' ? 'Finished ' : 'Forecast finish ') + fmtDate(s.forecastFinish) + '</div></div>' +
     '<button class="btn" onclick="driveNote()">' + ICON.drive + ' Project folder</button></div>';
+  if (p.archived) html += '<div class="banner"><span>This project is archived. It\'s hidden from Home and sends no reminders.</span>' +
+    (RT.isLead(db, p.id, me().id) ? '<button class="btn sm" onclick="restoreProject(\'' + p.id + '\')">Restore project</button>' : '') + '</div>';
   var tabs = [['phase', 'Phase'], ['timeline', 'Timeline'], ['chat', 'Chat'], ['team', 'Team']];
   html += '<nav class="tabs">' + tabs.map(function (t) {
     var href = t[0] === 'phase' ? '#/p/' + p.id + '/phase/' + RT.currentPhaseIdx(db, p.id) : '#/p/' + p.id + '/' + t[0];
@@ -925,7 +942,34 @@ function teamView(p) {
     html += '</tr>';
   });
   html += '</table></div></section>';
+  if (lead) {
+    html += '<section class="card" style="margin-top:16px"><h3>Project settings</h3>' +
+      '<div class="setting"><div><b>' + (p.archived ? 'Restore project' : 'Archive project') + '</b><div class="small muted">' +
+      (p.archived ? 'Puts it back on Home and turns reminders on again.' : 'Hides it from Home and stops reminders. Everything is kept, and you can restore it at any time.') + '</div></div>' +
+      '<button class="btn sm" onclick="' + (p.archived ? 'restoreProject' : 'archiveProject') + '(\'' + p.id + '\')">' + (p.archived ? 'Restore' : 'Archive') + '</button></div>' +
+      '<div class="setting"><div><b>Delete project</b><div class="small muted">Removes the project and everything in it for the whole team. This can\'t be undone.</div></div>' +
+      '<button class="btn sm danger" onclick="deleteProjectModal(\'' + p.id + '\')">Delete</button></div></section>';
+  }
   return html;
+}
+function archiveProject(pid) {
+  var r = RT.archiveProject(db, pid, me().id); if (!r.ok) { toast(r.error); return; }
+  persist(); toast('Project archived. Find it under Archived on Home.', 'Undo', function () { RT.unarchiveProject(db, pid, me().id); persist(); render(); });
+  render();
+}
+function restoreProject(pid) {
+  var r = RT.unarchiveProject(db, pid, me().id); if (!r.ok) { toast(r.error); return; }
+  persist(); render(); toast('Project restored');
+}
+function deleteProjectModal(pid) {
+  var p = RT.project(db, pid);
+  modal('<h2>Delete this project?</h2><p style="margin:10px 0 4px"><b>' + esc(p.title) + '</b></p>' +
+    '<p class="small muted">This removes all 12 phases, checklists, documents, chat, notifications and the AI log for everyone on the team. It can\'t be undone. To keep a record, archive it instead.</p>' +
+    '<div class="mfoot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn" onclick="closeModal();archiveProject(\'' + pid + '\')">Archive instead</button><button class="btn danger-fill" onclick="confirmDelete(\'' + pid + '\')">Delete project</button></div>');
+}
+function confirmDelete(pid) {
+  var r = RT.deleteProject(db, pid, me().id); if (!r.ok) { toast(r.error); return; }
+  persist(); closeModal(); go('#/home'); toast('Project deleted');
 }
 function toggleAssign(phId, uid) {
   var on = RT.assignees(db, phId).indexOf(uid) >= 0;

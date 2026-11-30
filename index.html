@@ -403,6 +403,11 @@ h1{font-size:28px}
 .demobar{background:#1f1d1a;border-radius:6px}
 .legend i{border-radius:1px}
 .archived-tog{margin-top:22px;color:var(--muted)}
+.mem-act{display:flex;gap:10px;margin-top:2px}
+.mem-act button{background:none;border:0;padding:0;font-size:12px;color:var(--muted);text-decoration:underline;text-underline-offset:2px}
+.mem-act button:hover{color:var(--text)}
+.mem-act button+button:hover{color:var(--bad)}
+.pick input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink);flex:none}
 .folders.archived .folder{opacity:.72}
 .banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:0;background:var(--surface);padding:10px 14px;margin-bottom:16px;font-size:13.5px}
 .setting{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--line)}
@@ -417,7 +422,7 @@ h1{font-size:28px}
 <div id="root"></div>
 <script src="research-tracker-core.js"></script>
 <script>
-var APP_VERSION = 'v0.5';
+var APP_VERSION = 'v0.6';
 var CLIENT_NAME = 'Your Research Unit';
 var db = null;
 var demoOpen = false;
@@ -559,10 +564,10 @@ var ROLE_HINT = { u_layla: 'Principal investigator, leads 3 projects', u_hind: '
 function pickUser(provider) {
   modal('<h2>' + (provider === 'google' ? 'Choose a Google account' : 'Sign in with email') + '</h2><p class="muted small">Demo: pick who you want to be.</p>' +
     db.users.map(function (u) {
-      return '<button class="pick" onclick="signIn(\'' + u.id + '\')">' + avatar(u, 38) + '<span><b>' + esc(u.name) + '</b><small>' + esc(u.email) + ' &middot; ' + esc(ROLE_HINT[u.id] || '') + '</small></span></button>';
+      return '<button class="pick" onclick="signIn(\'' + u.id + '\')">' + avatar(u, 38) + '<span><b>' + esc(u.name) + '</b><small>' + esc(u.email) + ' &middot; ' + esc(ROLE_HINT[u.id] || (u.invited ? 'Invited, first sign-in' : 'Team member')) + '</small></span></button>';
     }).join(''));
 }
-function signIn(uid) { db.meta.current_user_id = uid; persist(); closeModal(); go('#/home'); }
+function signIn(uid) { db.meta.current_user_id = uid; var su = user(uid); if (su && su.invited) su.invited = false; persist(); closeModal(); go('#/home'); }
 function signOut() { db.meta.current_user_id = null; persist(); location.hash = ''; render(); }
 
 /* ---------- home ---------- */
@@ -932,11 +937,12 @@ function insertMention(first) {
 /* ---------- team ---------- */
 function teamView(p) {
   var lead = RT.isLead(db, p.id, me().id), phs = RT.projectPhases(db, p.id), cur = RT.currentPhaseIdx(db, p.id);
-  var html = '<section class="card"><div class="row between" style="flex-wrap:wrap"><h2 style="margin:0">Who works on which phase</h2><span class="small muted">' + (lead ? 'Tap a circle to assign or unassign.' : 'Only the project lead can change assignments.') + '</span></div><div class="tablewrap" style="margin-top:14px"><table class="matrix"><tr><th class="who">Member</th>' +
+  var html = '<section class="card"><div class="row between" style="flex-wrap:wrap"><h2 style="margin:0">Who works on which phase</h2>' + (lead ? '<div class="row" style="flex-wrap:wrap"><button class="btn sm" onclick="addMemberModal(\'' + p.id + '\')">' + ICON.plus + ' Add member</button><button class="btn sm" onclick="inviteModal(\'' + p.id + '\')">' + ICON.mail + ' Invite someone</button></div>' : '') + '</div><div class="small muted" style="margin-top:8px">' + (lead ? 'Tap a circle to assign or unassign. People can be on several phases.' : 'Only the project lead can change the team and assignments.') + '</div><div class="tablewrap" style="margin-top:14px"><table class="matrix"><tr><th class="who">Member</th>' +
     phs.map(function (ph) { return '<th class="' + (ph.idx === cur ? 'cur' : '') + '" title="' + esc(RT.phaseName(ph.idx, p.type)) + '">' + ph.idx + '<br>' + esc(shortName(ph.idx, p.type)) + '</th>'; }).join('') + '</tr>';
   members(p.id).forEach(function (id) {
     var u = user(id), r = RT.role(db, p.id, id);
-    html += '<tr><td class="who"><div class="row">' + avatar(u, 30) + '<div><b>' + esc(u.name) + '</b><div class="small muted">' + (r === 'lead' ? 'Project lead' : 'Member') + '</div></div></div></td>';
+    html += '<tr><td class="who"><div class="row">' + avatar(u, 30) + '<div><b>' + esc(u.name) + '</b><div class="small muted">' + (r === 'lead' ? 'Project lead' : 'Member') + (u.invited ? ' &middot; <span class="chip foryou">Invited</span>' : '') + '</div>' +
+      (lead && r !== 'lead' ? '<div class="mem-act"><button onclick="makeLeadModal(\'' + p.id + '\',\'' + id + '\')">Make lead</button><button onclick="removeMemberModal(\'' + p.id + '\',\'' + id + '\')">Remove</button></div>' : '') + '</div></div></td>';
     phs.forEach(function (ph) {
       var on = RT.assignees(db, ph.id).indexOf(id) >= 0;
       html += '<td><button class="mcell' + (on ? ' on' : '') + '" ' + (lead ? 'onclick="toggleAssign(\'' + ph.id + '\',\'' + id + '\')"' : 'disabled') + ' style="' + (on ? 'background:' + u.colour : '') + '" aria-label="' + esc(u.name) + ', phase ' + ph.idx + (on ? ', assigned' : '') + '">' + (on ? '&#10003;' : '') + '</button></td>';
@@ -947,6 +953,62 @@ function teamView(p) {
   html += '<section class="card" style="margin-top:16px"><h3>Project settings</h3>' + (lead ? settingsRows(p) :
     '<div class="small muted">Only the project lead, ' + esc(user(p.lead_id).name) + ', can archive or delete this project.</div>') + '</section>';
   return html;
+}
+function addMemberModal(pid) {
+  var others = db.users.filter(function (u) { return !RT.isMember(db, pid, u.id); });
+  modal('<h2>Add members</h2><p class="muted small">People already in the app who are not on this project.</p>' +
+    (others.length ? others.map(function (u) { return '<label class="pick" style="cursor:pointer"><input type="checkbox" class="am-cb" value="' + u.id + '"> ' + avatar(u, 30) + '<span><b>' + esc(u.name) + '</b><small>' + esc(u.email) + '</small></span></label>'; }).join('') :
+      '<div class="empty">Everyone in the app is already on this project. Invite someone new instead.</div>') +
+    '<div class="mfoot"><button class="btn" onclick="inviteModal(\'' + pid + '\')">Invite someone new</button><button class="btn" onclick="closeModal()">Cancel</button>' + (others.length ? '<button class="btn primary" onclick="saveAddMembers(\'' + pid + '\')">Add</button>' : '') + '</div>');
+}
+function saveAddMembers(pid) {
+  var added = [];
+  document.querySelectorAll('.am-cb:checked').forEach(function (c) { if (RT.addMember(db, pid, c.value, me().id).ok) added.push(user(c.value).name); });
+  if (!added.length) { toast('Choose at least one person'); return; }
+  persist(); closeModal(); render(); toast(added.join(', ') + ' added. Assign them to phases in the grid.');
+}
+function inviteModal(pid) {
+  modal('<h2>Invite someone new</h2><p class="muted small">In the full version they get an email with a link to join. People without a Google account can sign in with their email.</p>' +
+    '<div class="field"><label>Name</label><input type="text" id="iv-name" maxlength="60" placeholder="Dr. Sara Ahmed"></div>' +
+    '<div class="field"><label>Email</label><input type="text" id="iv-email" inputmode="email" autocomplete="off" placeholder="sara@hospital.org"></div>' +
+    '<div class="field"><label>How they will sign in</label><label class="row" style="margin:6px 0;font-weight:500;color:var(--text)"><input type="radio" name="iv-prov" value="google" checked> Google account</label><label class="row" style="margin:6px 0;font-weight:500;color:var(--text)"><input type="radio" name="iv-prov" value="email"> Email (no Google account)</label></div>' +
+    '<div class="small" id="iv-err" style="color:var(--bad);min-height:18px;margin-top:8px"></div>' +
+    '<div class="mfoot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="sendInvite(\'' + pid + '\')">Send invite</button></div>');
+}
+function sendInvite(pid) {
+  var prov = document.querySelector('input[name=iv-prov]:checked');
+  var r = RT.inviteUser(db, pid, { name: document.getElementById('iv-name').value, email: document.getElementById('iv-email').value, provider: prov ? prov.value : '' }, me().id);
+  if (!r.ok) { document.getElementById('iv-err').textContent = r.error; return; }
+  persist(); closeModal(); render();
+  var u = user(r.userId);
+  toast(r.existing ? u.name + ' already has an account and was added to the project.' : u.name + ' invited and added. Switch to them with View as.');
+}
+function removeMemberModal(pid, uid) {
+  var u = user(uid), phs = RT.projectPhases(db, pid);
+  var phases = phs.filter(function (ph) { return RT.assignees(db, ph.id).indexOf(uid) >= 0; }).map(function (ph) { return ph.idx; });
+  var alone = phs.filter(function (ph) { var w = RT.assignees(db, ph.id); return ph.status !== 'done' && w.length === 1 && w[0] === uid; }).map(function (ph) { return ph.idx; });
+  if (alone.length) {
+    modal('<h2>' + esc(u.name) + ' can\'t be removed yet</h2><p class="small muted" style="margin-top:8px">' + esc(u.name) + ' is the only person on phase ' + alone.join(', ') + '. Assign someone else to ' + (alone.length === 1 ? 'that phase' : 'those phases') + ' in the grid first, then remove ' + esc(u.first) + '.</p>' +
+      '<div class="mfoot"><button class="btn primary" onclick="closeModal()">OK</button></div>');
+    return;
+  }
+  modal('<h2>Remove ' + esc(u.name) + '?</h2><p class="small muted" style="margin-top:8px">They will no longer see this project.' + (phases.length ? ' They will be taken off phase ' + phases.join(', ') + '.' : '') + ' Their chat messages stay so the history makes sense.</p>' +
+    '<div class="mfoot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn danger-fill" onclick="confirmRemove(\'' + pid + '\',\'' + uid + '\')">Remove</button></div>');
+}
+function confirmRemove(pid, uid) {
+  var r = RT.removeMember(db, pid, uid, me().id);
+  if (!r.ok) { closeModal(); toast(r.error); return; }
+  persist(); closeModal(); render(); toast(user(uid).name + ' removed from the project');
+}
+function makeLeadModal(pid, uid) {
+  var u = user(uid);
+  modal('<h2>Make ' + esc(u.name) + ' the lead?</h2><p class="small muted" style="margin-top:8px">They will be able to assign people, change durations, archive and delete the project. You will stay on the team as a member and lose these controls.</p>' +
+    '<div class="mfoot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="confirmLead(\'' + pid + '\',\'' + uid + '\')">Make lead</button></div>');
+}
+function confirmLead(pid, uid) {
+  var r = RT.changeLead(db, pid, uid, me().id);
+  if (!r.ok) { closeModal(); toast(r.error); return; }
+  persist(); closeModal(); render(); toast(user(uid).name + ' is now the project lead');
 }
 function settingsRows(p) {
   return '<div class="setting"><div><b>' + (p.archived ? 'Restore project' : 'Archive project') + '</b><div class="small muted">' +

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Research Tracker</title>
 <meta name="description" content="Track medical research projects through every phase, with team reminders, chat and timelines.">
-<meta name="theme-color" content="#0d9488">
+<meta name="theme-color" content="#fffdf8">
 <link rel="manifest" href="research-tracker-manifest.json">
 <link rel="icon" type="image/png" href="research-tracker-icon-192.png">
 <link rel="apple-touch-icon" href="research-tracker-apple-touch-icon.png">
@@ -14,20 +14,24 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Research">
 <style>
+/* Journal theme (v0.3): paper, ink, one oxblood accent, serif titles, hairlines instead of shadows */
 :root{
-  --bg:#f5f7fa; --surface:#ffffff; --surface2:#eef2f6; --text:#0f1f3d; --muted:#5b6b84; --line:#e1e6ee;
-  --accent:#0d9488; --accent-2:#0f766e; --accent-weak:rgba(13,148,136,.10); --accent-text:#ffffff;
-  --ok:#15803d; --ok-weak:rgba(21,128,61,.10); --warn:#b45309; --warn-weak:rgba(217,119,6,.12);
-  --bad:#dc2626; --bad-weak:rgba(220,38,38,.10); --info:#2563eb; --info-weak:rgba(37,99,235,.10);
-  --shadow:0 1px 2px rgba(15,31,61,.06),0 4px 16px rgba(15,31,61,.06); --radius:14px;
-  --folder:#e6f4f2; --folder-tab:#cdeae6;
+  --bg:#f6f3ec; --surface:#fffdf8; --surface2:#f0ebe0; --text:#1f1d1a; --muted:#6b665c; --line:#ddd6c8;
+  --ink:#1f1d1a; --on-ink:#fffdf8;
+  --accent:#7a2e2e; --accent-2:#7a2e2e; --accent-weak:rgba(122,46,46,.07); --accent-text:#fffdf8;
+  --ok:#3d5a3a; --ok-weak:rgba(61,90,58,.09); --warn:#94580f; --warn-weak:rgba(148,88,15,.09);
+  --bad:#b42318; --bad-weak:rgba(180,35,24,.07); --info:#3a4f6b; --info-weak:rgba(58,79,107,.09);
+  --shadow:none; --radius:6px;
+  --folder:#efe8da; --folder-tab:#e8dfcd;
+  --serif:Georgia,"Iowan Old Style","Palatino Linotype",Palatino,"Times New Roman",serif;
 }
 :root[data-theme="dark"]{
-  --bg:#0b1220; --surface:#121b2e; --surface2:#1a2540; --text:#e6ecf5; --muted:#93a3bd; --line:#24314d;
-  --accent:#2dd4bf; --accent-2:#14b8a6; --accent-weak:rgba(45,212,191,.12); --accent-text:#04201c;
-  --ok:#4ade80; --ok-weak:rgba(74,222,128,.12); --warn:#fbbf24; --warn-weak:rgba(251,191,36,.12);
-  --bad:#f87171; --bad-weak:rgba(248,113,113,.12); --info:#60a5fa; --info-weak:rgba(96,165,250,.12);
-  --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.25); --folder:#15302f; --folder-tab:#1d4441;
+  --bg:#171513; --surface:#1f1c19; --surface2:#2a2622; --text:#ece6da; --muted:#a59d8f; --line:#3a342d;
+  --ink:#ece6da; --on-ink:#1f1c19;
+  --accent:#d6978b; --accent-2:#d6978b; --accent-weak:rgba(214,151,139,.10); --accent-text:#1f1c19;
+  --ok:#9cbf96; --ok-weak:rgba(156,191,150,.10); --warn:#e0b070; --warn-weak:rgba(224,176,112,.10);
+  --bad:#f0907f; --bad-weak:rgba(240,144,127,.10); --info:#a9bcd6; --info-weak:rgba(169,188,214,.10);
+  --shadow:none; --folder:#26221e; --folder-tab:#302b26;
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.45;-webkit-text-size-adjust:100%}
@@ -332,13 +336,79 @@ table.pva th.n{text-align:right}
 .demobar .db-row button:hover{background:#374151}
 .demobar .db-date{font-weight:700;color:#fbbf24}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- Journal theme overrides ---------- */
+h1,h2,.phase-title h2,.folder .ft,.brand-t b,.signin h1,.modal h2,.tl-sum .k b{font-family:var(--serif);font-weight:400;letter-spacing:0}
+h1{font-size:28px}
+.phase-title h2{font-size:23px}
+.folder .ft{font-size:17.5px;line-height:1.3}
+.brand-t b{font-size:17px}
+.brand-t b .ver{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.mark{background:var(--ink);border-radius:4px}
+.mark svg{stroke:var(--on-ink)}
+.iconbtn,.btn,.me{border-radius:4px}
+.me{border-radius:999px}
+.card,.ai,.tl-sum .k,.gantt,.doc,.journal,.ai-act,.suggestion,.ethics,.pick{border-radius:4px}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.btn.primary:hover{background:var(--ink);opacity:.88}
+.chip{background:none!important;padding:0;font-size:12.5px;font-weight:500;border-radius:0}
+.chip .dot{display:none}
+.chip.type{color:var(--accent);font-weight:500;letter-spacing:.03em}
+.chip.upcoming{color:var(--muted)}
+.chip.demo{border:1px solid currentColor;padding:1px 7px;font-size:11.5px}
+.chip.foryou{background:none!important;color:var(--accent);border:1px solid currentColor;padding:0 6px!important}
+.folder{border-radius:2px 6px 6px 6px}
+.folder:hover{transform:none;box-shadow:none;border-color:var(--muted)}
+.folder::before{border-radius:4px 4px 0 0}
+.prog{height:2px;background:var(--line);border-radius:0}
+.prog i{background:var(--ink);border-radius:0}
+.mw-num{background:none;border:1px solid var(--line);color:var(--text);border-radius:4px;font-family:var(--serif);font-weight:400;font-size:16px}
+.tab.on{color:var(--text);border-bottom-color:var(--ink)}
+.step.done .n{background:var(--ink);color:var(--on-ink)}
+.step.done::after{background:var(--ink)}
+.step.active .n{background:var(--surface);color:var(--accent);border-color:var(--accent);box-shadow:none}
+.step.late.active .n{box-shadow:none}
+.step.sel{background:none}
+.step.sel .l{color:var(--text);text-decoration:underline;text-underline-offset:3px}
+.meta .m{background:none;border-left:1px solid var(--line);border-radius:0;padding:2px 12px}
+.meta .m small{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500}
+.check input{accent-color:var(--ink)}
+.action-card,.action-card.done{background:var(--surface);border-color:var(--line);border-top:2px solid var(--ink)}
+.nic{background:none!important;border:1px solid var(--line);border-radius:4px}
+.n-item.unread{background:var(--accent-weak)}
+.g-bar{background:var(--ink);border-radius:2px}
+.g-bar.fc{background:repeating-linear-gradient(135deg,var(--muted) 0 3px,transparent 3px 6px);opacity:.7;border:1px solid var(--muted)}
+.g-over{background:var(--bad);opacity:.75;border-radius:0 2px 2px 0}
+.g-plan{background:var(--muted);opacity:.45;height:3px}
+.g-label.cur .gn{background:var(--ink);color:var(--on-ink)}
+.spark{background:none;border:1px solid var(--line);color:var(--accent);border-radius:4px}
+.spark svg{fill:currentColor}
+.journal.sl{border-color:var(--ink);background:var(--surface2)}
+.journal .jn b{font-family:var(--serif);font-weight:400;font-size:17px}
+.journal .tags span{background:none;border:1px solid var(--line);border-radius:2px}
+.suggestion{border-color:var(--line);background:var(--surface2)}
+.ai-act:hover{border-color:var(--ink)}
+.warnbox{border-radius:4px;background:none;border:1px solid currentColor}
+.msg .txt{border-radius:2px 8px 8px 8px}
+.msg.mine .txt{background:var(--surface2);border:1px solid var(--line);border-radius:8px 2px 8px 8px}
+.mention{color:var(--accent)}
+.mcell.on{border-radius:50%}
+.signin{background:var(--bg)}
+.signin .mark{border-radius:6px}
+.overlay{background:rgba(31,29,26,.45)}
+.modal{border-radius:8px;box-shadow:0 20px 50px rgba(31,29,26,.25)}
+.toast{background:var(--ink);color:var(--on-ink);border-radius:4px}
+.toast-act{color:var(--on-ink);text-decoration:underline}
+:root[data-theme="dark"] .toast-act{color:var(--on-ink)}
+.demobar{background:#1f1d1a;border-radius:6px}
+.legend i{border-radius:1px}
 </style>
 </head>
 <body>
 <div id="root"></div>
 <script src="research-tracker-core.js"></script>
 <script>
-var APP_VERSION = 'v0.2';
+var APP_VERSION = 'v0.3';
 var CLIENT_NAME = 'Your Research Unit';
 var db = null;
 var demoOpen = false;
@@ -778,7 +848,7 @@ function timelineView(p) {
     html += '<div class="g-row' + (editable ? ' edit' : '') + '"' + (editable ? ' onclick="editDuration(\'' + ph.id + '\')" title="Change duration"' : '') + '><div class="g-label' + (isCur ? ' cur' : '') + '"><span class="gn">' + ph.idx + '</span><span>' + esc(shortName(ph.idx, p.type)) + (editable ? ' <span class="muted">&#9998;</span>' : '') + '</span></div><div class="g-track">' + bar + todayLine + '</div></div>';
   });
   html += '</div></div>';
-  html += '<div class="legend"><span><i style="background:var(--line)"></i>Planned</span><span><i style="background:var(--accent)"></i>Actual</span><span><i style="background:repeating-linear-gradient(135deg,var(--accent) 0 4px,var(--accent-2) 4px 8px);opacity:.55"></i>Forecast</span><span><i style="background:var(--bad)"></i>Past planned end</span><span><i style="background:var(--bad);width:2px"></i>Today</span></div>';
+  html += '<div class="legend"><span><i style="background:var(--muted);opacity:.45;height:3px"></i>Planned</span><span><i style="background:var(--ink)"></i>Actual</span><span><i style="background:repeating-linear-gradient(135deg,var(--muted) 0 3px,transparent 3px 6px);border:1px solid var(--muted)"></i>Forecast</span><span><i style="background:var(--bad)"></i>Past planned end</span><span><i style="background:var(--bad);width:2px"></i>Today</span></div>';
   if (lead && s.status !== 'completed') html += '<p class="small muted">As project lead you can tap an upcoming phase to change its duration.</p>';
   if (s.status === 'completed') {
     html += '<section class="card" style="margin-top:18px"><h2>Predicted vs actual</h2><div class="tablewrap"><table class="pva"><tr><th>Phase</th><th class="n">Planned days</th><th class="n">Actual days</th><th class="n">Difference</th></tr>';
@@ -1030,7 +1100,7 @@ function toggleTheme() {
 }
 function setThemeColor() {
   var m = document.querySelector('meta[name=theme-color]');
-  if (m) m.setAttribute('content', document.documentElement.getAttribute('data-theme') === 'dark' ? '#121b2e' : '#0d9488');
+  if (m) m.setAttribute('content', document.documentElement.getAttribute('data-theme') === 'dark' ? '#1f1c19' : '#fffdf8');
 }
 
 /* ---------- start ---------- */

@@ -168,6 +168,35 @@ var RT = (function () {
     return { ok: true };
   }
 
+  // ---------- editable checklists: the project lead and the phase's assignees ----------
+  var MAX_ITEM = 200;
+  function canEditPhase(db, phaseId, userId) {
+    var ph = phaseById(db, phaseId);
+    return !!ph && (isLead(db, ph.project_id, userId) || assignees(db, phaseId).indexOf(userId) >= 0);
+  }
+  function cleanText(t) { t = String(t == null ? '' : t).trim(); return t && t.length <= MAX_ITEM ? t : null; }
+  function addChecklistItem(db, phaseId, text, userId) {
+    if (!canEditPhase(db, phaseId, userId)) return fail('Only the lead or people on this phase can edit its checklist');
+    var t = cleanText(text); if (!t) return fail('Enter 1 to ' + MAX_ITEM + ' characters');
+    phaseById(db, phaseId).checklist.push({ text: t, done: false });
+    return { ok: true };
+  }
+  function renameChecklistItem(db, phaseId, i, text, userId) {
+    if (!canEditPhase(db, phaseId, userId)) return fail('Only the lead or people on this phase can edit its checklist');
+    var list = phaseById(db, phaseId).checklist;
+    if (!(i >= 0 && i < list.length)) return fail('Item not found');
+    var t = cleanText(text); if (!t) return fail('Enter 1 to ' + MAX_ITEM + ' characters');
+    list[i].text = t;
+    return { ok: true };
+  }
+  function removeChecklistItem(db, phaseId, i, userId) {
+    if (!canEditPhase(db, phaseId, userId)) return fail('Only the lead or people on this phase can edit its checklist');
+    var list = phaseById(db, phaseId).checklist;
+    if (!(i >= 0 && i < list.length)) return fail('Item not found');
+    list.splice(i, 1);
+    return { ok: true };
+  }
+
   function assign(db, phaseId, userId, actorId) {
     var ph = phaseById(db, phaseId);
     if (!ph) return fail('Phase not found');
@@ -479,6 +508,8 @@ var RT = (function () {
     assignees: assignees, currentPhaseIdx: currentPhaseIdx, forecast: forecast, summary: summary,
     canComplete: canComplete, completePhase: completePhase, reopenPhase: reopenPhase, setDuration: setDuration,
     assign: assign, unassign: unassign,
+    MAX_ITEM: MAX_ITEM, canEditPhase: canEditPhase, addChecklistItem: addChecklistItem,
+    renameChecklistItem: renameChecklistItem, removeChecklistItem: removeChecklistItem,
     notify: notify, runReminders: runReminders, advanceDays: advanceDays, notificationsFor: notificationsFor,
     unreadCount: unreadCount, markRead: markRead, postMessage: postMessage,
     AI_ACTIONS: AI_ACTIONS, logAi: logAi, disclosureStatement: disclosureStatement

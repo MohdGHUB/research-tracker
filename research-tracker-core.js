@@ -210,15 +210,22 @@ var RT = (function () {
     notify(db, projectId, currentPhaseIdx(db, projectId), 'assigned', 'You were added to ' + pr.title + '.', [userId]);
     return { ok: true };
   }
+  // Returns the first problem with an invite as a sentence, or null when it is fine.
+  function checkInvite(person) {
+    person = person || {};
+    var name = String(person.name || '').trim(), email = String(person.email || '').trim();
+    if (!name || name.length > 60) return 'Enter a name of up to 60 characters';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'Enter a valid email address';
+    if (person.provider !== 'google' && person.provider !== 'email') return 'Choose how they will sign in';
+    return null;
+  }
   // person: { name, email, provider: 'google' | 'email' }. An email that already has an account adds that person.
   function inviteUser(db, projectId, person, actorId) {
     if (!project(db, projectId)) return fail('Project not found');
     if (!isLead(db, projectId, actorId)) return fail('Only the project lead can invite people');
-    var name = String(person.name || '').trim().replace(/\s+/g, ' ');
-    var email = String(person.email || '').trim().toLowerCase();
-    if (!name || name.length > 60) return fail('Enter a name of up to 60 characters');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('Enter a valid email address');
-    if (person.provider !== 'google' && person.provider !== 'email') return fail('Choose how they will sign in');
+    var problem = checkInvite(person); if (problem) return fail(problem);
+    var name = String(person.name).trim().replace(/\s+/g, ' ');
+    var email = String(person.email).trim().toLowerCase();
     var existing = db.users.find(function (u) { return u.email.toLowerCase() === email; });
     if (existing) {
       if (!isMember(db, projectId, existing.id)) addMember(db, projectId, existing.id, actorId);
@@ -603,7 +610,7 @@ var RT = (function () {
     assignees: assignees, currentPhaseIdx: currentPhaseIdx, forecast: forecast, summary: summary,
     canComplete: canComplete, completePhase: completePhase, reopenPhase: reopenPhase, setDuration: setDuration,
     assign: assign, unassign: unassign,
-    addMember: addMember, inviteUser: inviteUser, removeMember: removeMember, changeLead: changeLead,
+    addMember: addMember, checkInvite: checkInvite, inviteUser: inviteUser, removeMember: removeMember, changeLead: changeLead,
     archiveProject: archiveProject, unarchiveProject: unarchiveProject, deleteProject: deleteProject,
     MAX_ITEM: MAX_ITEM, canEditPhase: canEditPhase, addChecklistItem: addChecklistItem,
     renameChecklistItem: renameChecklistItem, removeChecklistItem: removeChecklistItem,

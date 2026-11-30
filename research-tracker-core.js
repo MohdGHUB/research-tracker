@@ -197,6 +197,34 @@ var RT = (function () {
     return { ok: true };
   }
 
+  // ---------- archive and delete: project lead only ----------
+  function archiveProject(db, projectId, userId) {
+    var pr = project(db, projectId);
+    if (!pr) return fail('Project not found');
+    if (!isLead(db, projectId, userId)) return fail('Only the project lead can archive a project');
+    pr.archived = true;
+    return { ok: true };
+  }
+  function unarchiveProject(db, projectId, userId) {
+    var pr = project(db, projectId);
+    if (!pr) return fail('Project not found');
+    if (!isLead(db, projectId, userId)) return fail('Only the project lead can restore a project');
+    pr.archived = false;
+    return { ok: true };
+  }
+  function deleteProject(db, projectId, userId) {
+    if (!project(db, projectId)) return fail('Project not found');
+    if (!isLead(db, projectId, userId)) return fail('Only the project lead can delete a project');
+    var phaseIds = {};
+    db.phases.forEach(function (p) { if (p.project_id === projectId) phaseIds[p.id] = true; });
+    function keep(r) { return r.project_id !== projectId; }
+    db.projects = db.projects.filter(function (p) { return p.id !== projectId; });
+    ['project_members', 'phases', 'messages', 'notifications', 'ai_log', 'journal_shortlist'].forEach(function (k) { db[k] = db[k].filter(keep); });
+    db.phase_assignees = db.phase_assignees.filter(function (a) { return !phaseIds[a.phase_id]; });
+    db.documents = db.documents.filter(function (d) { return !phaseIds[d.phase_id]; });
+    return { ok: true };
+  }
+
   function assign(db, phaseId, userId, actorId) {
     var ph = phaseById(db, phaseId);
     if (!ph) return fail('Phase not found');
@@ -233,7 +261,7 @@ var RT = (function () {
   // Only the latest threshold reached in the window fires, so one big skip never shows
   // "due in 7 days" next to "overdue" for the same phase.
   function runReminders(db, fromIso, toIso) {
-    db.phases.filter(function (p) { return p.status === 'active'; }).forEach(function (ph) {
+    db.phases.filter(function (p) { var pr = project(db, p.project_id); return p.status === 'active' && pr && !pr.archived; }).forEach(function (ph) {
       var due = addDays(ph.actual_start, plannedLen(ph)), last = null;
       for (var d = addDays(fromIso, 1); daysBetween(d, toIso) >= 0; d = addDays(d, 1)) {
         var dl = daysBetween(d, due);
@@ -255,7 +283,7 @@ var RT = (function () {
   }
 
   function notificationsFor(db, userId) {
-    return db.notifications.filter(function (n) { return isMember(db, n.project_id, userId); })
+    return db.notifications.filter(function (n) { var pr = project(db, n.project_id); return pr && !pr.archived && isMember(db, n.project_id, userId); })
       .sort(function (a, b) {
         var fa = a.for_user_ids.indexOf(userId) >= 0, fb = b.for_user_ids.indexOf(userId) >= 0;
         if (fa !== fb) return fa ? -1 : 1;
@@ -508,6 +536,7 @@ var RT = (function () {
     assignees: assignees, currentPhaseIdx: currentPhaseIdx, forecast: forecast, summary: summary,
     canComplete: canComplete, completePhase: completePhase, reopenPhase: reopenPhase, setDuration: setDuration,
     assign: assign, unassign: unassign,
+    archiveProject: archiveProject, unarchiveProject: unarchiveProject, deleteProject: deleteProject,
     MAX_ITEM: MAX_ITEM, canEditPhase: canEditPhase, addChecklistItem: addChecklistItem,
     renameChecklistItem: renameChecklistItem, removeChecklistItem: removeChecklistItem,
     notify: notify, runReminders: runReminders, advanceDays: advanceDays, notificationsFor: notificationsFor,

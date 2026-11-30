@@ -204,7 +204,7 @@ var RT = (function () {
     var pr = project(db, projectId);
     if (!pr) return fail('Project not found');
     if (!isLead(db, projectId, actorId)) return fail('Only the project lead can add people');
-    if (!userById(db, userId)) return fail('Person not found');
+    if (!isActiveUser(db, userId)) return fail('Person not found');
     if (isMember(db, projectId, userId)) return fail('Already on this project');
     db.project_members.push({ project_id: projectId, user_id: userId, role: 'member' });
     notify(db, projectId, currentPhaseIdx(db, projectId), 'assigned', 'You were added to ' + pr.title + '.', [userId]);
@@ -226,18 +226,78 @@ var RT = (function () {
     var problem = checkInvite(person); if (problem) return fail(problem);
     var name = String(person.name).trim().replace(/\s+/g, ' ');
     var email = String(person.email).trim().toLowerCase();
-    var existing = db.users.find(function (u) { return u.email.toLowerCase() === email; });
+    var existing = findByEmail(db, email);
     if (existing) {
       if (!isMember(db, projectId, existing.id)) addMember(db, projectId, existing.id, actorId);
       return { ok: true, userId: existing.id, existing: true };
     }
-    var words = name.replace(/^(dr|prof)\.?\s+/i, '').split(' ');
-    var initials = (words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2)).toUpperCase();
-    var u = { id: newId('u'), name: name, first: words[0], initials: initials, colour: INVITE_COLOURS[db.users.length % INVITE_COLOURS.length],
-      email: email, auth_provider: person.provider, invited: true };
-    db.users.push(u);
+    var u = makeUser(db, person);
     addMember(db, projectId, u.id, actorId);
     return { ok: true, userId: u.id };
+  }
+
+  // ---------- people directory: anyone signed in can manage it ----------
+  function findByEmail(db, email, exceptId) {
+    email = String(email || '').trim().toLowerCase();
+    return db.users.find(function (u) { return !u.removed && u.id !== exceptId && u.email.toLowerCase() === email; }) || null;
+  }
+  function nameParts(name) {
+    var words = name.replace(/^(dr|prof)\.?\s+/i, '').split(' ');
+    return { first: words[0], initials: (words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2)).toUpperCase() };
+  }
+  function makeUser(db, person) {
+    var name = String(person.name).trim().replace(/\s+/g, ' '), parts = nameParts(name);
+    var u = { id: newId('u'), name: name, first: parts.first, initials: parts.initials, colour: INVITE_COLOURS[db.users.length % INVITE_COLOURS.length],
+      email: String(person.email).trim().toLowerCase(), auth_provider: person.provider, title: String(person.title || '').trim(), invited: true };
+    db.users.push(u);
+    return u;
+  }
+  function checkPerson(db, person, exceptId) {
+    var problem = checkInvite(person); if (problem) return problem;
+    if (String(person.title || '').trim().length > 60) return 'Keep the job title to 60 characters';
+    if (findByEmail(db, person.email, exceptId)) return 'Someone with that email is already in the app';
+    return null;
+  }
+  function isActiveUser(db, id) { var u = userById(db, id); return !!u && !u.removed; }
+  function people(db) { return db.users.filter(function (u) { return !u.removed; }); }
+  function activeProjectCount(db, userId) {
+    return db.project_members.filter(function (m) {
+      var pr = project(db, m.project_id); return m.user_id === userId && pr && !pr.archived && pr.status !== 'completed';
+    }).length;
+  }
+  function addPerson(db, person, actorId) {
+    if (!isActiveUser(db, actorId)) return fail('Sign in first');
+    var problem = checkPerson(db, person); if (problem) return fail(problem);
+    return { ok: true, userId: makeUser(db, person).id };
+  }
+  function editPerson(db, userId, person, actorId) {
+    if (!isActiveUser(db, actorId)) return fail('Sign in first');
+    var u = userById(db, userId); if (!u || u.removed) return fail('Person not found');
+    var problem = checkPerson(db, person, userId); if (problem) return fail(problem);
+    var name = String(person.name).trim().replace(/\s+/g, ' '), parts = nameParts(name);
+    u.name = name; u.first = parts.first; u.initials = parts.initials;
+    u.email = String(person.email).trim().toLowerCase(); u.auth_provider = person.provider; u.title = String(person.title || '').trim();
+    return { ok: true };
+  }
+  // Takes them off every project. The user record stays (marked removed) so their old chat messages still show a name.
+  function removePerson(db, userId, actorId) {
+    if (!isActiveUser(db, actorId)) return fail('Sign in first');
+    if (userId === actorId) return fail('You cannot remove yourself');
+    var u = userById(db, userId); if (!u || u.removed) return fail('Person not found');
+    var led = db.projects.filter(function (p) { return isLead(db, p.id, userId); });
+    if (led.length) return fail(u.name + ' leads ' + led.map(function (p) { return p.title; }).join(', ') + '. Make someone else the lead first');
+    var alone = [];
+    db.projects.forEach(function (p) {
+      projectPhases(db, p.id).forEach(function (ph) {
+        var who = assignees(db, ph.id);
+        if (ph.status !== 'done' && who.length === 1 && who[0] === userId) alone.push('phase ' + ph.idx + ' of ' + p.title);
+      });
+    });
+    if (alone.length) return fail(u.name + ' is the only person on ' + alone.join('; ') + '. Assign someone else first');
+    db.project_members = db.project_members.filter(function (m) { return m.user_id !== userId; });
+    db.phase_assignees = db.phase_assignees.filter(function (a) { return a.user_id !== userId; });
+    u.removed = true;
+    return { ok: true };
   }
   function removeMember(db, projectId, userId, actorId) {
     var pr = project(db, projectId);
@@ -425,11 +485,11 @@ var RT = (function () {
 
   // ---------- seed (spec 8.4), all dates relative to the given day ----------
   var USERS = [
-    { id: 'u_layla', name: 'Dr. Layla', first: 'Layla', initials: 'DL', colour: '#6b4f3a', email: 'layla@example.org', auth_provider: 'google' },
-    { id: 'u_hind', name: 'Hind', first: 'Hind', initials: 'HI', colour: '#4b5d78', email: 'hind@example.org', auth_provider: 'google' },
-    { id: 'u_kiet', name: 'Kiet', first: 'Kiet', initials: 'KI', colour: '#4f6b4a', email: 'kiet@example.org', auth_provider: 'google' },
-    { id: 'u_priya', name: 'Priya', first: 'Priya', initials: 'PR', colour: '#8a4b5c', email: 'priya@example.org', auth_provider: 'google' },
-    { id: 'u_duy', name: 'Duy', first: 'Duy', initials: 'DU', colour: '#9a6a2f', email: 'duy@example.org', auth_provider: 'email' }
+    { id: 'u_layla', name: 'Dr. Layla', first: 'Layla', initials: 'DL', colour: '#6b4f3a', email: 'layla@example.org', auth_provider: 'google', title: 'Principal investigator' },
+    { id: 'u_hind', name: 'Hind', first: 'Hind', initials: 'HI', colour: '#4b5d78', email: 'hind@example.org', auth_provider: 'google', title: 'Research fellow' },
+    { id: 'u_kiet', name: 'Kiet', first: 'Kiet', initials: 'KI', colour: '#4f6b4a', email: 'kiet@example.org', auth_provider: 'google', title: 'Resident physician' },
+    { id: 'u_priya', name: 'Priya', first: 'Priya', initials: 'PR', colour: '#8a4b5c', email: 'priya@example.org', auth_provider: 'google', title: 'Biostatistician' },
+    { id: 'u_duy', name: 'Duy', first: 'Duy', initials: 'DU', colour: '#9a6a2f', email: 'duy@example.org', auth_provider: 'email', title: 'Research assistant' }
   ];
 
   function stamp(dayIso, hhmm) { return dayIso + 'T' + (hhmm || '09:00'); }
@@ -610,7 +670,8 @@ var RT = (function () {
     assignees: assignees, currentPhaseIdx: currentPhaseIdx, forecast: forecast, summary: summary,
     canComplete: canComplete, completePhase: completePhase, reopenPhase: reopenPhase, setDuration: setDuration,
     assign: assign, unassign: unassign,
-    addMember: addMember, checkInvite: checkInvite, inviteUser: inviteUser, removeMember: removeMember, changeLead: changeLead,
+    addMember: addMember, checkInvite: checkInvite, inviteUser: inviteUser,
+    people: people, activeProjectCount: activeProjectCount, addPerson: addPerson, editPerson: editPerson, removePerson: removePerson, removeMember: removeMember, changeLead: changeLead,
     archiveProject: archiveProject, unarchiveProject: unarchiveProject, deleteProject: deleteProject,
     MAX_ITEM: MAX_ITEM, canEditPhase: canEditPhase, addChecklistItem: addChecklistItem,
     renameChecklistItem: renameChecklistItem, removeChecklistItem: removeChecklistItem,

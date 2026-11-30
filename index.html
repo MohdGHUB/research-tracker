@@ -417,7 +417,7 @@ h1{font-size:28px}
 <div id="root"></div>
 <script src="research-tracker-core.js"></script>
 <script>
-var APP_VERSION = 'v0.4';
+var APP_VERSION = 'v0.5';
 var CLIENT_NAME = 'Your Research Unit';
 var db = null;
 var demoOpen = false;
@@ -484,6 +484,7 @@ var ICON = {
   drive: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 3h8l6 11-4 7H6l-4-7z"/><path d="M8 3l6 11h8M2 14h12l-4 7"/></svg>',
   spark: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 2l2.2 6.3L20.5 10l-6.3 2.2L12 18.5l-2.2-6.3L3.5 10l6.3-1.7z"/><path d="M19 15l.9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9z"/></svg>',
   google: '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="#4285F4" d="M22.6 12.3c0-.8-.1-1.5-.2-2.3H12v4.3h5.9a5 5 0 0 1-2.2 3.3v2.8h3.6c2.1-1.9 3.3-4.8 3.3-8.1z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.8c-1 .7-2.2 1.1-3.7 1.1-2.8 0-5.2-1.9-6.1-4.5H2.2v2.9A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.9 14.1a6.6 6.6 0 0 1 0-4.2V7H2.2a11 11 0 0 0 0 10z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3 .6 4.1 1.6l3.1-3.1A11 11 0 0 0 2.2 7l3.7 2.9C6.8 7.3 9.2 5.4 12 5.4z"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   mail: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>'
 };
 var NOTE_ICON = { reminder: '&#9200;', overdue: '!', completed: '&#10003;', activated: '&#9654;', assigned: '+', mention: '@' };
@@ -652,7 +653,8 @@ function projectView(r) {
   var html = '<button class="back" onclick="go(\'#/home\')">' + ICON.left + ' All projects</button>';
   html += '<div class="ph-head"><div><div class="row" style="flex-wrap:wrap;margin-bottom:8px"><span class="chip type">' + esc(typeLabel(p.type)) + '</span>' + chip(s.status) + '</div><h1>' + esc(p.title) + '</h1>' +
     '<div class="muted small">Lead: ' + esc(lead.name) + ' &middot; ' + members(p.id).length + ' members &middot; ' + (s.status === 'completed' ? 'Finished ' : 'Forecast finish ') + fmtDate(s.forecastFinish) + '</div></div>' +
-    '<button class="btn" onclick="driveNote()">' + ICON.drive + ' Project folder</button></div>';
+    '<div class="row" style="flex-wrap:wrap"><button class="btn" onclick="driveNote()">' + ICON.drive + ' Project folder</button>' +
+    (RT.isLead(db, p.id, me().id) ? '<button class="btn" onclick="settingsModal(\'' + p.id + '\')">' + ICON.gear + ' Settings</button>' : '') + '</div></div>';
   if (p.archived) html += '<div class="banner"><span>This project is archived. It\'s hidden from Home and sends no reminders.</span>' +
     (RT.isLead(db, p.id, me().id) ? '<button class="btn sm" onclick="restoreProject(\'' + p.id + '\')">Restore project</button>' : '') + '</div>';
   var tabs = [['phase', 'Phase'], ['timeline', 'Timeline'], ['chat', 'Chat'], ['team', 'Team']];
@@ -942,15 +944,21 @@ function teamView(p) {
     html += '</tr>';
   });
   html += '</table></div></section>';
-  if (lead) {
-    html += '<section class="card" style="margin-top:16px"><h3>Project settings</h3>' +
-      '<div class="setting"><div><b>' + (p.archived ? 'Restore project' : 'Archive project') + '</b><div class="small muted">' +
-      (p.archived ? 'Puts it back on Home and turns reminders on again.' : 'Hides it from Home and stops reminders. Everything is kept, and you can restore it at any time.') + '</div></div>' +
-      '<button class="btn sm" onclick="' + (p.archived ? 'restoreProject' : 'archiveProject') + '(\'' + p.id + '\')">' + (p.archived ? 'Restore' : 'Archive') + '</button></div>' +
-      '<div class="setting"><div><b>Delete project</b><div class="small muted">Removes the project and everything in it for the whole team. This can\'t be undone.</div></div>' +
-      '<button class="btn sm danger" onclick="deleteProjectModal(\'' + p.id + '\')">Delete</button></div></section>';
-  }
+  html += '<section class="card" style="margin-top:16px"><h3>Project settings</h3>' + (lead ? settingsRows(p) :
+    '<div class="small muted">Only the project lead, ' + esc(user(p.lead_id).name) + ', can archive or delete this project.</div>') + '</section>';
   return html;
+}
+function settingsRows(p) {
+  return '<div class="setting"><div><b>' + (p.archived ? 'Restore project' : 'Archive project') + '</b><div class="small muted">' +
+    (p.archived ? 'Puts it back on Home and turns reminders on again.' : 'Hides it from Home and stops reminders. Everything is kept, and you can restore it at any time.') + '</div></div>' +
+    '<button class="btn sm" onclick="closeModal();' + (p.archived ? 'restoreProject' : 'archiveProject') + '(\'' + p.id + '\')">' + (p.archived ? 'Restore' : 'Archive') + '</button></div>' +
+    '<div class="setting"><div><b>Delete project</b><div class="small muted">Removes the project and everything in it for the whole team. This can\'t be undone.</div></div>' +
+    '<button class="btn sm danger" onclick="deleteProjectModal(\'' + p.id + '\')">Delete</button></div>';
+}
+function settingsModal(pid) {
+  var p = RT.project(db, pid);
+  modal('<h2>Project settings</h2><p class="small muted" style="margin:4px 0 8px">' + esc(p.title) + '</p>' + settingsRows(p) +
+    '<div class="mfoot"><button class="btn" onclick="closeModal()">Close</button></div>');
 }
 function archiveProject(pid) {
   var r = RT.archiveProject(db, pid, me().id); if (!r.ok) { toast(r.error); return; }

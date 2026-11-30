@@ -305,7 +305,7 @@ table.pva th.n{text-align:right}
 .field label{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:5px}
 .field input[type=text],.field input[type=date],.field input[type=number],.field select{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface)}
 .dur-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px}
-@media (max-width:520px){.dur-grid{grid-template-columns:1fr}}
+@media (max-width:520px){.dur-grid{grid-template-columns:minmax(0,1fr)}}
 .dur-grid div{display:flex;align-items:center;gap:8px;font-size:13px}
 .dur-grid span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dur-grid input{width:70px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--surface)}
@@ -403,6 +403,12 @@ h1{font-size:28px}
 .demobar{background:#1f1d1a;border-radius:6px}
 .legend i{border-radius:1px}
 .archived-tog{margin-top:22px;color:var(--muted)}
+.field .dur-grid input[type=number]{width:72px;flex:none;padding:6px 8px}
+.inv-row{display:flex;gap:6px;align-items:center;margin-top:8px}
+.inv-row input,.inv-row select{border:1px solid var(--line);border-radius:4px;padding:8px 10px;background:var(--surface);min-width:0}
+.field .inv-row input[type=text],.field .inv-row select{width:auto}
+.inv-row .inv-name{flex:1 1 30%}.inv-row .inv-email{flex:1 1 40%}.inv-row .inv-prov{flex:0 0 110px}
+@media (max-width:520px){.inv-row{flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--line)}.inv-row .inv-name,.inv-row .inv-email{flex:1 1 100%}.inv-row .inv-prov{flex:1 1 auto}}
 .mem-act{display:flex;gap:10px;margin-top:2px}
 .mem-act button{background:none;border:0;padding:0;font-size:12px;color:var(--muted);text-decoration:underline;text-underline-offset:2px}
 .mem-act button:hover{color:var(--text)}
@@ -422,7 +428,7 @@ h1{font-size:28px}
 <div id="root"></div>
 <script src="research-tracker-core.js"></script>
 <script>
-var APP_VERSION = 'v0.6';
+var APP_VERSION = 'v0.7';
 var CLIENT_NAME = 'Your Research Unit';
 var db = null;
 var demoOpen = false;
@@ -623,9 +629,32 @@ function newProject() {
     '<div class="field"><label>Type of research</label><select id="np-type" onchange="fillDurations()">' + types + '</select></div>' +
     '<div class="field"><label>Start date</label><input type="date" id="np-start" value="' + T() + '"></div>' +
     '<div class="field"><label>Phase durations (weeks)</label><div class="dur-grid" id="np-dur"></div><div class="small muted" id="np-total" style="margin-top:8px"></div></div>' +
-    '<div class="field"><label>Team</label>' + people + '</div>' +
+    '<div class="field"><label>Team</label>' + people +
+    '<div id="np-inv"></div><button class="btn sm" style="margin-top:8px" onclick="addInviteRow()">' + ICON.plus + ' Invite someone new</button>' +
+    '<div class="small muted" style="margin-top:6px">For people not in the app yet. In the full version they get an email with a link to join.</div></div>' +
+    '<div class="small" id="np-err" style="color:var(--bad);min-height:18px;margin-top:10px"></div>' +
     '<div class="mfoot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="createProject()">Create project</button></div>', true);
   fillDurations();
+}
+function addInviteRow() {
+  var row = document.createElement('div'); row.className = 'inv-row';
+  row.innerHTML = '<input type="text" class="inv-name" maxlength="60" placeholder="Name" aria-label="Name">' +
+    '<input type="text" class="inv-email" inputmode="email" autocomplete="off" placeholder="Email" aria-label="Email">' +
+    '<select class="inv-prov" aria-label="How they will sign in"><option value="google">Google</option><option value="email">Email</option></select>' +
+    '<button class="ckb" aria-label="Remove" title="Remove" onclick="this.parentNode.remove()">&times;</button>';
+  document.getElementById('np-inv').appendChild(row);
+  row.querySelector('.inv-name').focus();
+}
+function readInvites() {
+  var list = [], err = null;
+  document.querySelectorAll('#np-inv .inv-row').forEach(function (row, i) {
+    var p = { name: row.querySelector('.inv-name').value, email: row.querySelector('.inv-email').value, provider: row.querySelector('.inv-prov').value };
+    if (!p.name.trim() && !p.email.trim()) return;
+    var problem = RT.checkInvite(p);
+    if (problem && !err) err = 'New person ' + (i + 1) + ': ' + problem;
+    list.push(p);
+  });
+  return { list: list, error: err };
 }
 function fillDurations() {
   var type = document.getElementById('np-type').value;
@@ -646,9 +675,14 @@ function createProject() {
   if (bad) { toast('Each phase needs between half a week and ' + RT.MAX_WEEKS + ' weeks'); return; }
   var start = document.getElementById('np-start').value || T();
   var mem = []; document.querySelectorAll('input[name=mem]:checked').forEach(function (c) { mem.push(c.value); });
+  var inv = readInvites();
+  if (inv.error) { document.getElementById('np-err').textContent = inv.error; return; }
   var id = RT.createProject(db, { title: title, type: document.getElementById('np-type').value, start: start, weeks: weeks, memberIds: mem }, me().id);
   if (!id) { toast('Check the start date (within 10 years of today) and that each phase is 0.5 to ' + RT.MAX_WEEKS + ' weeks'); return; }
-  persist(); closeModal(); toast('Project created. Phase 1 is active.'); openProject(id);
+  inv.list.forEach(function (p) { RT.inviteUser(db, id, p, me().id); });
+  persist(); closeModal();
+  toast('Project created. Phase 1 is active.' + (inv.list.length ? ' ' + inv.list.length + (inv.list.length === 1 ? ' person' : ' people') + ' invited.' : ''));
+  openProject(id);
 }
 
 /* ---------- project ---------- */

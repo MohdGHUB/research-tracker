@@ -323,11 +323,11 @@ var RT = (function () {
 
   // ---------- seed (spec 8.4), all dates relative to the given day ----------
   var USERS = [
-    { id: 'u_layla', name: 'Dr. Layla', first: 'Layla', initials: 'DL', colour: '#0f766e', email: 'layla@example.org', auth_provider: 'google' },
-    { id: 'u_hind', name: 'Hind', first: 'Hind', initials: 'HI', colour: '#7c3aed', email: 'hind@example.org', auth_provider: 'google' },
-    { id: 'u_kiet', name: 'Kiet', first: 'Kiet', initials: 'KI', colour: '#2563eb', email: 'kiet@example.org', auth_provider: 'google' },
-    { id: 'u_priya', name: 'Priya', first: 'Priya', initials: 'PR', colour: '#db2777', email: 'priya@example.org', auth_provider: 'google' },
-    { id: 'u_duy', name: 'Duy', first: 'Duy', initials: 'DU', colour: '#d97706', email: 'duy@example.org', auth_provider: 'email' }
+    { id: 'u_layla', name: 'Dr. Layla', first: 'Layla', initials: 'DL', colour: '#6b4f3a', email: 'layla@example.org', auth_provider: 'google' },
+    { id: 'u_hind', name: 'Hind', first: 'Hind', initials: 'HI', colour: '#4b5d78', email: 'hind@example.org', auth_provider: 'google' },
+    { id: 'u_kiet', name: 'Kiet', first: 'Kiet', initials: 'KI', colour: '#4f6b4a', email: 'kiet@example.org', auth_provider: 'google' },
+    { id: 'u_priya', name: 'Priya', first: 'Priya', initials: 'PR', colour: '#8a4b5c', email: 'priya@example.org', auth_provider: 'google' },
+    { id: 'u_duy', name: 'Duy', first: 'Duy', initials: 'DU', colour: '#9a6a2f', email: 'duy@example.org', auth_provider: 'email' }
   ];
 
   function stamp(dayIso, hhmm) { return dayIso + 'T' + (hhmm || '09:00'); }

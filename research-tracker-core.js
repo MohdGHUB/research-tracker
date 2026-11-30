@@ -197,6 +197,73 @@ var RT = (function () {
     return { ok: true };
   }
 
+  // ---------- team members: project lead only ----------
+  var INVITE_COLOURS = ['#5c6b4e', '#7a5c3e', '#55607a', '#7d5566', '#4d6f6a', '#8a6d3b'];
+  function userById(db, id) { return db.users.find(function (u) { return u.id === id; }) || null; }
+  function addMember(db, projectId, userId, actorId) {
+    var pr = project(db, projectId);
+    if (!pr) return fail('Project not found');
+    if (!isLead(db, projectId, actorId)) return fail('Only the project lead can add people');
+    if (!userById(db, userId)) return fail('Person not found');
+    if (isMember(db, projectId, userId)) return fail('Already on this project');
+    db.project_members.push({ project_id: projectId, user_id: userId, role: 'member' });
+    notify(db, projectId, currentPhaseIdx(db, projectId), 'assigned', 'You were added to ' + pr.title + '.', [userId]);
+    return { ok: true };
+  }
+  // person: { name, email, provider: 'google' | 'email' }. An email that already has an account adds that person.
+  function inviteUser(db, projectId, person, actorId) {
+    if (!project(db, projectId)) return fail('Project not found');
+    if (!isLead(db, projectId, actorId)) return fail('Only the project lead can invite people');
+    var name = String(person.name || '').trim().replace(/\s+/g, ' ');
+    var email = String(person.email || '').trim().toLowerCase();
+    if (!name || name.length > 60) return fail('Enter a name of up to 60 characters');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('Enter a valid email address');
+    if (person.provider !== 'google' && person.provider !== 'email') return fail('Choose how they will sign in');
+    var existing = db.users.find(function (u) { return u.email.toLowerCase() === email; });
+    if (existing) {
+      if (!isMember(db, projectId, existing.id)) addMember(db, projectId, existing.id, actorId);
+      return { ok: true, userId: existing.id, existing: true };
+    }
+    var words = name.replace(/^(dr|prof)\.?\s+/i, '').split(' ');
+    var initials = (words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2)).toUpperCase();
+    var u = { id: newId('u'), name: name, first: words[0], initials: initials, colour: INVITE_COLOURS[db.users.length % INVITE_COLOURS.length],
+      email: email, auth_provider: person.provider, invited: true };
+    db.users.push(u);
+    addMember(db, projectId, u.id, actorId);
+    return { ok: true, userId: u.id };
+  }
+  function removeMember(db, projectId, userId, actorId) {
+    var pr = project(db, projectId);
+    if (!pr) return fail('Project not found');
+    if (!isLead(db, projectId, actorId)) return fail('Only the project lead can remove people');
+    if (!isMember(db, projectId, userId)) return fail('Not on this project');
+    if (isLead(db, projectId, userId)) return fail('Make someone else the lead before removing the lead');
+    var phs = projectPhases(db, projectId), empty = phs.filter(function (ph) {
+      var who = assignees(db, ph.id);
+      return ph.status !== 'done' && who.length === 1 && who[0] === userId;
+    }).map(function (ph) { return ph.idx; });
+    if (empty.length) return fail('Assign someone else to phase ' + empty.join(', ') + ' first, so it is not left without anyone');
+    var ids = {}; phs.forEach(function (ph) { ids[ph.id] = true; });
+    db.phase_assignees = db.phase_assignees.filter(function (a) { return !(ids[a.phase_id] && a.user_id === userId); });
+    db.project_members = db.project_members.filter(function (m) { return !(m.project_id === projectId && m.user_id === userId); });
+    return { ok: true };
+  }
+  function changeLead(db, projectId, newLeadId, actorId) {
+    var pr = project(db, projectId);
+    if (!pr) return fail('Project not found');
+    if (!isLead(db, projectId, actorId)) return fail('Only the project lead can hand over the lead role');
+    if (!isMember(db, projectId, newLeadId)) return fail('Add them to the project first');
+    if (newLeadId === actorId) return { ok: true };
+    db.project_members.forEach(function (m) {
+      if (m.project_id !== projectId) return;
+      if (m.user_id === newLeadId) m.role = 'lead'; else if (m.role === 'lead') m.role = 'member';
+    });
+    pr.lead_id = newLeadId;
+    var nl = userById(db, newLeadId);
+    notify(db, projectId, currentPhaseIdx(db, projectId), 'assigned', (nl ? nl.name : 'Someone') + ' is now the project lead.', [newLeadId]);
+    return { ok: true };
+  }
+
   // ---------- archive and delete: project lead only ----------
   function archiveProject(db, projectId, userId) {
     var pr = project(db, projectId);
@@ -536,6 +603,7 @@ var RT = (function () {
     assignees: assignees, currentPhaseIdx: currentPhaseIdx, forecast: forecast, summary: summary,
     canComplete: canComplete, completePhase: completePhase, reopenPhase: reopenPhase, setDuration: setDuration,
     assign: assign, unassign: unassign,
+    addMember: addMember, inviteUser: inviteUser, removeMember: removeMember, changeLead: changeLead,
     archiveProject: archiveProject, unarchiveProject: unarchiveProject, deleteProject: deleteProject,
     MAX_ITEM: MAX_ITEM, canEditPhase: canEditPhase, addChecklistItem: addChecklistItem,
     renameChecklistItem: renameChecklistItem, removeChecklistItem: removeChecklistItem,

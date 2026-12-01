@@ -438,7 +438,7 @@ h1{font-size:28px}
 <div id="root"></div>
 <script src="research-tracker-core.js"></script>
 <script>
-var APP_VERSION = 'v0.8';
+var APP_VERSION = 'v0.9';
 var CLIENT_NAME = 'Your Research Unit';
 var db = null;
 var demoOpen = false;
@@ -1044,8 +1044,6 @@ function teamView(p) {
     html += '</tr>';
   });
   html += '</table></div></section>';
-  html += '<section class="card" style="margin-top:16px"><h3>Project settings</h3>' + (lead ? settingsRows(p) :
-    '<div class="small muted">Only the project lead, ' + esc(user(p.lead_id).name) + ', can archive or delete this project.</div>') + '</section>';
   return html;
 }
 function addMemberModal(pid) {

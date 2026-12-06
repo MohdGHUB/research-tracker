@@ -331,6 +331,34 @@ var RT = (function () {
     return { ok: true };
   }
 
+  // ---------- Google Drive connection (simulated in the demo) ----------
+  // Real build: a Google service account reads one shared top folder; the app makes a folder per project and per phase.
+  var DRIVE_DEFAULT = { connected: true, folder: 'Research Tracker', folder_id: 'demo-research-tracker',
+    owner: 'research.office@example.org', service_account: 'research-tracker@client-project.iam.gserviceaccount.com',
+    connected_by: 'u_layla', connected_at: null };
+  function driveState(db) {
+    if (!db.meta.drive) db.meta.drive = Object.assign({}, DRIVE_DEFAULT, { connected_at: db.meta.seeded_on || today(db) });
+    return db.meta.drive;
+  }
+  function connectDrive(db, folderUrl, actorId) {
+    if (!isActiveUser(db, actorId)) return fail('Sign in first');
+    var m = String(folderUrl || '').trim().match(/^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([\w-]+)/);
+    if (!m) return fail('Paste the link of a Google Drive folder. It starts with https://drive.google.com/drive/folders/');
+    var d = driveState(db);
+    d.connected = true; d.folder_id = m[1]; d.folder = 'Research Tracker'; d.connected_by = actorId; d.connected_at = today(db);
+    return { ok: true };
+  }
+  function disconnectDrive(db, actorId) {
+    if (!isActiveUser(db, actorId)) return fail('Sign in first');
+    driveState(db).connected = false;
+    return { ok: true };
+  }
+  function drivePath(db, phaseId) {
+    var ph = phaseById(db, phaseId), pr = ph && project(db, ph.project_id);
+    if (!pr) return '';
+    return driveState(db).folder + ' / ' + pr.title + ' / ' + ('0' + ph.idx).slice(-2) + ' ' + phaseName(ph.idx, pr.type);
+  }
+
   // ---------- archive and delete: project lead only ----------
   function archiveProject(db, projectId, userId) {
     var pr = project(db, projectId);
@@ -671,6 +699,7 @@ var RT = (function () {
     canComplete: canComplete, completePhase: completePhase, reopenPhase: reopenPhase, setDuration: setDuration,
     assign: assign, unassign: unassign,
     addMember: addMember, checkInvite: checkInvite, inviteUser: inviteUser,
+    driveState: driveState, connectDrive: connectDrive, disconnectDrive: disconnectDrive, drivePath: drivePath,
     people: people, activeProjectCount: activeProjectCount, addPerson: addPerson, editPerson: editPerson, removePerson: removePerson, removeMember: removeMember, changeLead: changeLead,
     archiveProject: archiveProject, unarchiveProject: unarchiveProject, deleteProject: deleteProject,
     MAX_ITEM: MAX_ITEM, canEditPhase: canEditPhase, addChecklistItem: addChecklistItem,

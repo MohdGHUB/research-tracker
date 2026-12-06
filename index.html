@@ -408,6 +408,27 @@ h1{font-size:28px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
 .seg button{border:0;background:var(--surface);padding:7px 14px;font-weight:600;color:var(--muted)}
 .seg button.on{background:var(--ink);color:var(--on-ink)}
+.tp-panel{margin-top:16px}
+.author-list{list-style:none;margin:0;padding:0}
+.author-list li{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+.author-list li:first-child{border-top:0}
+.author-list .an{width:26px;height:26px;border:1px solid var(--line);border-radius:4px;display:grid;place-items:center;font-family:var(--serif);flex:none}
+.author-list .am{flex:1;min-width:0}.author-list .am b{font-family:var(--serif);font-weight:400;font-size:16px}
+.author-list .ao{display:flex;gap:2px}
+.ckb[disabled]{opacity:.3;cursor:default}
+.mv{font-size:12px;font-weight:600;white-space:nowrap}.mv.up{color:var(--ok)}.mv.down{color:var(--bad)}.mv.new{color:var(--accent)}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;text-underline-offset:2px;font-size:inherit;cursor:pointer}
+a.orcid{color:var(--ok);font-weight:600;text-decoration:none;border-bottom:1px solid currentColor}
+.tp-table{width:100%;border-collapse:collapse;font-size:13.5px}
+.tp-table th,.tp-table td{text-align:left;padding:8px 8px;border-top:1px solid var(--line);vertical-align:top}
+.tp-table th{font-size:12px;color:var(--muted);border-top:0}
+.tp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;margin-top:6px}
+@media (max-width:640px){.tp-grid{grid-template-columns:minmax(0,1fr)}.tp-table td:nth-child(3),.tp-table th:nth-child(3){display:none}}
+.credit-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.credit-row b{font-family:var(--serif);font-weight:400;font-size:15.5px;min-width:90px}
+.credit-row span{flex:1;min-width:140px}
+.credit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin-top:10px}
+@media (max-width:520px){.credit-grid{grid-template-columns:minmax(0,1fr)}}
 .doc.clickable{cursor:pointer}
 .doc.clickable:hover{border-color:var(--muted)}
 .doc.clickable:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
@@ -472,7 +493,7 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:var
 <div id="root"></div>
 <script src="research-tracker-core.js"></script>
 <script>
-var APP_VERSION = 'v1.0';
+var APP_VERSION = 'v2.0';
 var CLIENT_NAME = 'Your Research Unit';
 var db = null;
 var demoOpen = false;
@@ -504,8 +525,10 @@ function chip(status, text) { return '<span class="chip ' + status + '"><span cl
 function typeLabel(key) { var t = RT.TYPES.find(function (x) { return x.key === key; }); return t ? t.label : key; }
 function members(pid) { return db.project_members.filter(function (m) { return m.project_id === pid; }).map(function (m) { return m.user_id; }); }
 function myProjects() { var uid = db.meta.current_user_id; return db.projects.filter(function (p) { return RT.isMember(db, p.id, uid); }); }
-var SHORT = ['Concept', 'Prelim review', 'Proposal', 'Ethics', 'Data', 'Statistics', 'Manuscript', 'Lit review', 'Editing', 'Final', 'Journals', 'Submission'];
-function shortName(idx, type) { if (type === 'systematic_review') { if (idx === 4) return 'Protocol'; if (idx === 5) return 'Screening'; } return SHORT[idx - 1]; }
+var SHORT = { concept: 'Concept', prelim_review: 'Prelim review', authorship1: 'Authors 1', proposal: 'Proposal', ethics: 'Ethics', data: 'Data',
+  authorship2: 'Authors 2', title_page: 'Title page', stats: 'Statistics', manuscript: 'Manuscript', ext_review: 'Lit review', editing: 'Editing',
+  finalisation: 'Final', journals: 'Journals', submission: 'Submission' };
+function shortName(idx, type) { var k = RT.phaseKey(idx); if (type === 'systematic_review') { if (k === 'ethics') return 'Protocol'; if (k === 'data') return 'Screening'; } return SHORT[k]; }
 function dueText(daysLeft) {
   if (daysLeft == null) return '';
   if (daysLeft < 0) return (-daysLeft) + (daysLeft === -1 ? ' day' : ' days') + ' overdue';
@@ -613,7 +636,7 @@ function signinView() {
     '<div class="card" style="padding:22px">' +
     '<button class="btn" onclick="pickUser(\'google\')">' + ICON.google + ' Continue with Google</button>' +
     '<button class="btn" onclick="pickUser(\'email\')">' + ICON.mail + ' Sign in with email</button>' +
-    '<div class="features"><div>Projects as folders</div><div>12 research phases</div><div>Team reminders</div><div>Planned vs actual timeline</div><div>Team chat</div><div>Ethical AI support</div></div>' +
+    '<div class="features"><div>Projects as folders</div><div>' + RT.N + ' research phases</div><div>Team reminders</div><div>Planned vs actual timeline</div><div>Team chat</div><div>Ethical AI support</div></div>' +
     '</div><p class="fine">Demo version. Sign-in is simulated and no data leaves this device.</p>' +
     '</div></div>';
 }
@@ -663,7 +686,7 @@ function folderCard(p) {
   return '<button class="folder" onclick="openProject(\'' + p.id + '\')">' +
     '<div class="ftop"><span class="chip type">' + esc(typeLabel(p.type)) + '</span>' + chip(s.status, s.status === 'completed' ? null : (s.status === 'on_track' ? 'On track' : dueText(s.daysLeft))) + '</div>' +
     '<p class="ft">' + esc(p.title) + '</p>' +
-    '<div class="fph">' + (s.status === 'completed' ? '<b>All 12 phases complete</b>' : 'Phase ' + s.currentIdx + ' of 12 &middot; <b>' + esc(RT.phaseName(s.currentIdx, p.type)) + '</b>') + '</div>' +
+    '<div class="fph">' + (s.status === 'completed' ? '<b>All ' + RT.N + ' phases complete</b>' : 'Phase ' + s.currentIdx + ' of ' + RT.N + ' &middot; <b>' + esc(RT.phaseName(s.currentIdx, p.type)) + '</b>') + '</div>' +
     '<div class="prog"><i style="width:' + Math.round(done / 12 * 100) + '%"></i></div>' +
     '<div class="fbot">' + avatars(members(p.id), 26) + '<span>' + (s.status === 'completed' ? 'Finished ' : 'Forecast finish ') + fmtDate(s.forecastFinish) + '</span></div>' +
     '</button>';
@@ -743,7 +766,7 @@ function docContent(d, p, ph) {
       h('1. Background') + para('Sample text written for the demo. This section explains what is already known and the gap this study will fill.') +
       h('2. Aims') + '<ul><li>Primary: to measure the main outcome in the study population.</li><li>Secondary: to describe related outcomes and complications.</li></ul>' +
       h('3. Methods') + '<table class="doc-table kv"><tr><th>Design</th><td>' + esc(type) + '</td></tr><tr><th>Setting</th><td>Single centre</td></tr><tr><th>Data</th><td>De-identified at collection</td></tr><tr><th>Analysis</th><td>Descriptive statistics and regression, led by the study statistician</td></tr></table>' +
-      h('4. Timeline') + para('Planned to finish on ' + fmtDate(RT.summary(db, p.id).plannedFinish) + ', following the 12 phases in the Research Tracker.');
+      h('4. Timeline') + para('Planned to finish on ' + fmtDate(RT.summary(db, p.id).plannedFinish) + ', following the ' + RT.N + ' phases in the Research Tracker.');
   }
   return top + '<p class="doc-sub">' + esc(d.name) + '</p>' + para('This file was added in the demo, so it has no contents. In the full version the real file from Google Drive opens here: PDFs and images directly in the app, and Word, Excel and Google Docs in Google\'s preview.');
 }
@@ -759,7 +782,7 @@ function settingsView() {
       '<table class="doc-table kv"><tr><th>Top folder</th><td>' + esc(d.folder) + '</td></tr><tr><th>Owned by</th><td>' + esc(d.owner) + '</td></tr><tr><th>App\'s Google account</th><td><code>' + esc(d.service_account) + '</code></td></tr><tr><th>Connected</th><td>' + esc(fmtDate(d.connected_at)) + (by ? ' by ' + esc(by.name) : '') + '</td></tr></table>' +
       '<h3 style="margin-top:18px">Folder layout</h3><p class="small muted" style="margin:0 0 8px">Made by the app: one folder per project, with a numbered folder for each phase.</p>' +
       '<div class="tree"><div>' + esc(d.folder) + '/</div>' + db.projects.filter(function (p) { return !p.archived; }).map(function (p, i) {
-        return '<div class="t1">' + esc(p.title) + '/</div>' + (i === 0 ? RT.projectPhases(db, p.id).slice(0, 4).map(function (ph) { return '<div class="t2">' + esc(('0' + ph.idx).slice(-2) + ' ' + RT.phaseName(ph.idx, p.type)) + '/</div>'; }).join('') + '<div class="t2 muted">... 8 more phase folders</div>' : '');
+        return '<div class="t1">' + esc(p.title) + '/</div>' + (i === 0 ? RT.projectPhases(db, p.id).slice(0, 4).map(function (ph) { return '<div class="t2">' + esc(('0' + ph.idx).slice(-2) + ' ' + RT.phaseName(ph.idx, p.type)) + '/</div>'; }).join('') + '<div class="t2 muted">... ' + (RT.N - 4) + ' more phase folders</div>' : '');
       }).join('') + '</div>' +
       '<div class="row" style="flex-wrap:wrap;margin-top:16px"><button class="btn" onclick="toast(\'Connection working. The app can read and add files in ' + esc(d.folder) + '.\')">Check connection</button><button class="btn danger" onclick="disconnectModal()">Disconnect</button></div>';
   } else {
@@ -803,27 +826,43 @@ function peopleView() {
     return '<div class="person">' + avatar(u, 38) +
       '<div class="pm"><div><b>' + esc(u.name) + '</b>' + (self ? ' <span class="small muted">(you)</span>' : '') + (u.invited ? ' <span class="chip foryou">Invited</span>' : '') + '</div>' +
       '<div class="small muted">' + esc(u.title || 'No job title') + '</div>' +
-      '<div class="small muted">' + esc(u.email) + ' &middot; ' + (u.auth_provider === 'email' ? 'Email sign-in' : 'Google sign-in') + '</div></div>' +
+      '<div class="small muted">' + esc(u.email) + ' &middot; ' + (u.auth_provider === 'email' ? 'Email sign-in' : 'Google sign-in') + '</div>' +
+      '<div class="small">' + (u.orcid ? '<a href="' + esc(RT.orcidUrl(u.orcid)) + '" target="_blank" rel="noopener" class="orcid">ORCID ' + esc(u.orcid) + '</a>' : '<span class="muted">No ORCID iD yet</span>') + '</div></div>' +
       '<div class="pc"><b>' + n + '</b><span class="small muted">' + (n === 1 ? 'active project' : 'active projects') + '</span></div>' +
       '<div class="mem-act pa"><button onclick="personModal(\'' + u.id + '\')">Edit</button>' + (self ? '' : '<button onclick="removePersonModal(\'' + u.id + '\')">Remove</button>') + '</div></div>';
   }).join('') + '</section>';
   return html;
 }
-function personModal(uid) {
+var PROFILE_FIELDS = [['degrees', 'Degrees', 'MD, PhD'], ['department', 'Department', 'Department of Paediatric Surgery'], ['institution', 'Institution', 'Example University Hospital'],
+  ['city', 'City', 'Manama'], ['country', 'Country', 'Kingdom of Bahrain'], ['phone', 'Phone', '+973 0000 0000'], ['orcid', 'ORCID iD', '0000-0000-0000-0000'], ['address', 'Postal address (for the corresponding author)', 'PO Box, city, country']];
+function personModal(uid, focusAuthor) {
   var u = uid ? user(uid) : { name: '', email: '', title: '', auth_provider: 'google' };
   modal('<h2>' + (uid ? 'Edit ' + esc(u.name) : 'Add person') + '</h2>' + (uid ? '' : '<p class="muted small">They can then be picked for any project. In the full version they get an email inviting them to sign in.</p>') +
     '<div class="field"><label>Name</label><input type="text" id="pp-name" maxlength="60" placeholder="Dr. Sara Ahmed" value="' + esc(u.name) + '"></div>' +
     '<div class="field"><label>Job title</label><input type="text" id="pp-title" maxlength="60" placeholder="Cardiologist" value="' + esc(u.title || '') + '"></div>' +
     '<div class="field"><label>Email</label><input type="text" id="pp-email" inputmode="email" autocomplete="off" placeholder="sara@hospital.org" value="' + esc(u.email) + '"></div>' +
     '<div class="field"><label>How they sign in</label><label class="row" style="margin:6px 0;font-weight:500;color:var(--text)"><input type="radio" name="pp-prov" value="google"' + (u.auth_provider !== 'email' ? ' checked' : '') + '> Google account</label><label class="row" style="margin:6px 0;font-weight:500;color:var(--text)"><input type="radio" name="pp-prov" value="email"' + (u.auth_provider === 'email' ? ' checked' : '') + '> Email (no Google account)</label></div>' +
+    '<h3 id="pp-author" style="margin:22px 0 2px">Author details</h3><p class="small muted" style="margin:0">Used on manuscript title pages. Filled in once, reused for every project.</p>' +
+    PROFILE_FIELDS.map(function (f) {
+      return '<div class="field"><label>' + f[1] + '</label><input type="text" id="pp-' + f[0] + '" placeholder="' + esc(f[2]) + '" value="' + esc(u[f[0]] || '') + '" autocomplete="off">' +
+        (f[0] === 'orcid' ? '<div class="small muted" style="margin-top:4px">Find it on orcid.org, or paste your ORCID link. <button class="linkbtn" onclick="toast(\'In the full version you sign in to ORCID once, and your iD is confirmed and linked automatically\')">Connect with ORCID</button></div>' : '') + '</div>';
+    }).join('') +
     '<div class="small" id="pp-err" style="color:var(--bad);min-height:18px;margin-top:8px"></div>' +
     '<div class="mfoot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="savePerson(' + (uid ? '\'' + uid + '\'' : '') + ')">' + (uid ? 'Save' : 'Add person') + '</button></div>');
+  if (focusAuthor) {
+    var h = document.getElementById('pp-author'); if (h) h.scrollIntoView();
+    var first = PROFILE_FIELDS.find(function (f) { return !u[f[0]]; }); if (first) document.getElementById('pp-' + first[0]).focus();
+  }
 }
 function savePerson(uid) {
   var prov = document.querySelector('input[name=pp-prov]:checked');
   var p = { name: document.getElementById('pp-name').value, title: document.getElementById('pp-title').value, email: document.getElementById('pp-email').value, provider: prov ? prov.value : '' };
+  var prof = {}; PROFILE_FIELDS.forEach(function (f) { prof[f[0]] = document.getElementById('pp-' + f[0]).value; });
+  var oc = RT.checkOrcid(prof.orcid); if (!oc.ok) { document.getElementById('pp-err').textContent = oc.error; return; }
   var r = uid ? RT.editPerson(db, uid, p, me().id) : RT.addPerson(db, p, me().id);
   if (!r.ok) { document.getElementById('pp-err').textContent = r.error; return; }
+  var r2 = RT.editProfile(db, uid || r.userId, prof, me().id);
+  if (!r2.ok) { document.getElementById('pp-err').textContent = r2.error; persist(); return; }
   persist(); closeModal(); render(); toast(uid ? 'Saved' : p.name.trim() + ' added. They can now be picked for any project.');
 }
 function removePersonModal(uid) {
@@ -845,7 +884,7 @@ function newProject() {
     return '<label class="row" style="margin:6px 0;font-weight:500;color:var(--text)"><input type="checkbox" name="mem" value="' + u.id + '"> ' + avatar(u, 24) + ' ' + esc(u.name) +
       (u.title ? ' <span class="small muted" style="font-weight:400">' + esc(u.title) + '</span>' : '') + '</label>';
   }).join('') + '<div class="small muted" style="margin-top:4px">Pick from the <a href="#/people" onclick="closeModal()">People</a> list, or invite someone new below.</div>';
-  modal('<h2>New research project</h2><p class="muted small">You will be the project lead. Planned dates for all 12 phases come from the research type, and you can adjust any of them.</p>' +
+  modal('<h2>New research project</h2><p class="muted small">You will be the project lead. Planned dates for all ' + RT.N + ' phases come from the research type, and you can adjust any of them.</p>' +
     '<div class="field"><label>Project title</label><input type="text" id="np-title" placeholder="e.g. Vitamin D levels in adolescents with asthma"></div>' +
     '<div class="field"><label>Type of research</label><select id="np-type" onchange="fillDurations()">' + types + '</select></div>' +
     '<div class="field"><label>Start date</label><input type="date" id="np-start" value="' + T() + '"></div>' +
@@ -938,18 +977,18 @@ function stepper(p, sel) {
   }).join('');
   return '<div class="stepper-wrap"><button class="iconbtn arrow" ' + (sel <= 1 ? 'disabled' : '') + ' onclick="go(\'#/p/' + p.id + '/phase/' + (sel - 1) + '\')" aria-label="Previous phase">' + ICON.left + '</button>' +
     '<div class="stepper">' + steps + '</div>' +
-    '<button class="iconbtn arrow" ' + (sel >= 12 ? 'disabled' : '') + ' onclick="go(\'#/p/' + p.id + '/phase/' + (sel + 1) + '\')" aria-label="Next phase">' + ICON.right + '</button></div>';
+    '<button class="iconbtn arrow" ' + (sel >= RT.N ? 'disabled' : '') + ' onclick="go(\'#/p/' + p.id + '/phase/' + (sel + 1) + '\')" aria-label="Next phase">' + ICON.right + '</button></div>';
 }
 
 function phaseTab(p, idx) {
-  idx = Math.min(12, Math.max(1, idx));
+  idx = Math.min(RT.N, Math.max(1, Math.round(idx) || 1));
   var ph = RT.projectPhases(db, p.id)[idx - 1], fc = RT.forecast(db, p.id)[idx - 1], s = RT.summary(db, p.id);
   var uid = me().id, lead = RT.isLead(db, p.id, uid), who = RT.assignees(db, ph.id), canEdit = lead || who.indexOf(uid) >= 0;
   var stChip = ph.status === 'done' ? chip('completed', ph.reopened ? 'Reopened for edits' : 'Completed') : ph.status === 'active' ? chip(s.status === 'completed' ? 'completed' : s.status, s.status === 'on_track' ? 'Active, on track' : (s.status === 'due_soon' ? 'Active, due soon' : 'Active, overdue')) : chip('upcoming');
   var html = stepper(p, idx);
   html += '<div class="grid2"><div class="stack">';
   // main card
-  html += '<section class="card"><div class="muted small" style="font-weight:700">PHASE ' + idx + ' OF 12</div><div class="phase-title"><h2>' + esc(RT.phaseName(idx, p.type)) + '</h2>' + stChip + '</div>';
+  html += '<section class="card"><div class="muted small" style="font-weight:700">PHASE ' + idx + ' OF ' + RT.N + '</div><div class="phase-title"><h2>' + esc(RT.phaseName(idx, p.type)) + '</h2>' + stChip + '</div>';
   html += '<div class="meta">';
   html += '<div class="m"><small>Assigned</small><div class="row" style="gap:6px">' + (who.length ? avatars(who, 26) : '<span class="muted small">Nobody yet</span>') + (lead ? '<button class="btn sm ghost" onclick="assignModal(\'' + ph.id + '\')">Edit</button>' : '') + '</div></div>';
   html += '<div class="m"><small>Planned</small><b>' + fmtShort(ph.planned_start) + ' to ' + fmtShort(ph.planned_end) + '</b></div>';
@@ -990,8 +1029,12 @@ function phaseTab(p, idx) {
   var notes = RT.notificationsFor(db, uid).filter(function (n) { return n.project_id === p.id && n.phase_idx === idx; }).slice(0, 3);
   html += '<section class="card"><h3>Latest for this phase</h3>' + (notes.length ? notes.map(noteRow).join('') : '<div class="muted small">No notifications yet.</div>') + '</section>';
   html += '</div></div>';
-  if (idx === 11) html += journalPanel(p, ph);
-  if (idx === 12) html += assistantPanel(p, ph);
+  var key = RT.phaseKey(idx);
+  if (key === 'authorship1') html += authorshipPanel(p, ph, 1);
+  if (key === 'authorship2') html += authorshipPanel(p, ph, 2);
+  if (key === 'title_page') html += titlePagePanel(p, ph);
+  if (key === 'journals') html += journalPanel(p, ph);
+  if (key === 'submission') html += assistantPanel(p, ph);
   return html;
 }
 function actionCard(p, ph, s, lead, canEdit) {
@@ -1000,7 +1043,7 @@ function actionCard(p, ph, s, lead, canEdit) {
     var can = RT.canComplete(db, ph.id, uid);
     var left = ph.checklist.filter(function (c) { return !c.done; }).length;
     return '<section class="card action-card"><h3>Ready to move on?</h3><p class="small muted" style="margin:0 0 14px">' +
-      (ph.idx === 12 ? 'Completing this phase completes the whole project and shows the final planned vs actual timeline.' : 'Completing this phase activates phase ' + (ph.idx + 1) + ', ' + esc(RT.phaseName(ph.idx + 1, p.type)) + ', and notifies the team.') +
+      (ph.idx === RT.N ? 'Completing this phase completes the whole project and shows the final planned vs actual timeline.' : 'Completing this phase activates phase ' + (ph.idx + 1) + ', ' + esc(RT.phaseName(ph.idx + 1, p.type)) + ', and notifies the team.') +
       (left ? ' ' + left + ' checklist ' + (left === 1 ? 'item is' : 'items are') + ' still open.' : '') + '</p>' +
       (can ? '<button class="btn primary" style="width:100%;justify-content:center" onclick="completePhase(\'' + ph.id + '\')">Mark phase complete</button>' :
         '<div class="small muted">Only the lead or the people assigned to this phase can complete it.</div>') + '</section>';
@@ -1072,7 +1115,7 @@ function completePhase(phId) {
   if (!r.ok) { toast(r.error); return; }
   persist();
   if (wasReopened) { toast('Phase ' + ph.idx + ' is complete again.'); render(); return; }
-  if (ph.idx === 12) { toast('All 12 phases complete. The project is finished.'); go('#/p/' + p.id + '/timeline'); return; }
+  if (ph.idx === RT.N) { toast('All ' + RT.N + ' phases complete. The project is finished.'); go('#/p/' + p.id + '/timeline'); return; }
   toast('Phase ' + ph.idx + ' complete. Phase ' + (ph.idx + 1) + ' is now active.');
   go('#/p/' + p.id + '/phase/' + (ph.idx + 1));
 }
@@ -1288,7 +1331,7 @@ function restoreProject(pid) {
 function deleteProjectModal(pid) {
   var p = RT.project(db, pid);
   modal('<h2>Delete this project?</h2><p style="margin:10px 0 4px"><b>' + esc(p.title) + '</b></p>' +
-    '<p class="small muted">This removes all 12 phases, checklists, documents, chat, notifications and the AI log for everyone on the team. It can\'t be undone. To keep a record, archive it instead.</p>' +
+    '<p class="small muted">This removes all ' + RT.N + ' phases, checklists, documents, chat, notifications and the AI log for everyone on the team. It can\'t be undone. To keep a record, archive it instead.</p>' +
     '<div class="mfoot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn" onclick="closeModal();archiveProject(\'' + pid + '\')">Archive instead</button><button class="btn danger-fill" onclick="confirmDelete(\'' + pid + '\')">Delete project</button></div>');
 }
 function confirmDelete(pid) {
@@ -1301,7 +1344,131 @@ function toggleAssign(phId, uid) {
   if (!r.ok) { toast(r.error); return; } persist(); render();
 }
 
-/* ---------- AI: journal hunting (phase 11) ---------- */
+/* ---------- authorship meetings: agreed author order ---------- */
+var authorDrafts = {};
+function authorDraft(p, meeting) {
+  var k = p.id + '-' + meeting, a = p.authorship || {};
+  if (!authorDrafts[k]) {
+    var base = a[meeting] ? a[meeting].order : (meeting === 2 && a[1] ? a[1].order : RT.authorOrder(db, p.id).ids);
+    authorDrafts[k] = base.filter(function (id) { return RT.isMember(db, p.id, id); });
+  }
+  return authorDrafts[k];
+}
+function authorshipPanel(p, ph, meeting) {
+  var lead = RT.isLead(db, p.id, me().id), a = p.authorship || {}, rec = a[meeting], draft = authorDraft(p, meeting), k = p.id + '-' + meeting;
+  var prev = meeting === 2 && a[1] ? a[1].order : null;
+  var changed = !rec || rec.order.join() !== draft.join();
+  var html = '<section class="card tp-panel"><div class="row between" style="flex-wrap:wrap"><h2 style="margin:0">Author order</h2>' +
+    '<span class="small ' + (rec ? 'ok-text' : 'muted') + '">' + (rec ? 'Agreed ' + fmtDate(rec.recorded_at) + ' by ' + esc(user(rec.recorded_by).name) : 'Not recorded yet') + '</span></div>' +
+    '<p class="small muted" style="margin:8px 0 12px">' + (meeting === 1 ? 'The whole team agrees who does what and a provisional author order. It is revisited at the Second Authorship Meeting, after data collection.' :
+      'Revisit the order based on who has done what so far. This order goes on the title page and guides who leads each part of the writing.') + '</p>';
+  html += '<ol class="author-list">' + draft.map(function (id, i) {
+    var u = user(id), mv = '';
+    if (prev) { var j = prev.indexOf(id); mv = j < 0 ? '<span class="mv new">New</span>' : j > i ? '<span class="mv up">&#8593; ' + (j - i) + '</span>' : j < i ? '<span class="mv down">&#8595; ' + (i - j) + '</span>' : ''; }
+    var role = i === 0 ? 'First author' : (i === draft.length - 1 && draft.length > 1 ? 'Last author' : '');
+    return '<li><span class="an">' + (i + 1) + '</span>' + avatar(u, 30) + '<div class="am"><b>' + esc(u.name) + '</b><div class="small muted">' + esc([role, u.title].filter(Boolean).join(' · ')) + '</div></div>' + mv +
+      (lead ? '<span class="ao"><button class="ckb" aria-label="Move up" ' + (i ? '' : 'disabled') + ' onclick="moveAuthor(\'' + k + '\',' + i + ',-1)">&#8593;</button><button class="ckb" aria-label="Move down" ' + (i < draft.length - 1 ? '' : 'disabled') + ' onclick="moveAuthor(\'' + k + '\',' + i + ',1)">&#8595;</button><button class="ckb" aria-label="Not an author" title="Not an author" onclick="dropAuthor(\'' + k + '\',' + i + ')">&times;</button></span>' : '') + '</li>';
+  }).join('') + '</ol>';
+  var others = members(p.id).filter(function (id) { return draft.indexOf(id) < 0; });
+  if (others.length) html += '<div class="small muted" style="margin-top:10px">Team members not listed as authors: ' + others.map(function (id) {
+    return esc(user(id).name) + (lead ? ' <button class="linkbtn" onclick="addAuthor(\'' + k + '\',\'' + id + '\')">Add</button>' : '');
+  }).join(', ') + '</div>';
+  if (lead) html += '<div class="row" style="flex-wrap:wrap;margin-top:14px"><button class="btn primary" ' + (changed ? '' : 'disabled') + ' onclick="recordOrder(\'' + p.id + '\',' + meeting + ')">' + (rec ? 'Record new order' : 'Record agreed order') + '</button>' +
+    (changed && rec ? '<button class="btn ghost" onclick="delete authorDrafts[\'' + k + '\'];render()">Undo changes</button>' : '') +
+    (meeting === 1 ? '<button class="btn" onclick="go(\'#/p/' + p.id + '/team\')">Assign phases in the Team tab</button>' : '<button class="btn" onclick="go(\'#/p/' + p.id + '/phase/' + RT.phaseIdx('title_page') + '\')">Go to the Title Page</button>') + '</div>';
+  else html += '<p class="small muted" style="margin:12px 0 0">The project lead records the order the team agrees.</p>';
+  return html + '</section>';
+}
+function moveAuthor(k, i, dir) { var d = authorDrafts[k], j = i + dir; if (!d || j < 0 || j >= d.length) return; var t = d[i]; d[i] = d[j]; d[j] = t; render(); }
+function dropAuthor(k, i) { var d = authorDrafts[k]; if (!d) return; if (d.length === 1) { toast('Keep at least one author'); return; } d.splice(i, 1); render(); }
+function addAuthor(k, id) { var d = authorDrafts[k]; if (d && d.indexOf(id) < 0) { d.push(id); render(); } }
+function recordOrder(pid, meeting) {
+  var k = pid + '-' + meeting, r = RT.setAuthorOrder(db, pid, meeting, authorDrafts[k], me().id);
+  if (!r.ok) { toast(r.error); return; }
+  delete authorDrafts[k]; persist(); render(); toast('Author order recorded');
+}
+
+/* ---------- Title Page phase ---------- */
+function titlePagePanel(p, ph) {
+  var d = RT.titlePageData(db, p.id), can = RT.canEditTitlePage(db, p.id, me().id), ao = RT.authorOrder(db, p.id), tp = p.title_page || {};
+  var miss = {}; d.missing.forEach(function (m) { miss[m.id] = m.fields; });
+  var html = '<section class="card tp-panel"><div class="row between" style="flex-wrap:wrap"><h2 style="margin:0">Title page</h2>' +
+    (d.complete ? '<span class="ok-text">Ready to download</span>' : '<span class="bad-text">' + d.missing.length + (d.missing.length === 1 ? ' author needs' : ' authors need') + ' to add details</span>') + '</div>' +
+    '<p class="small muted" style="margin:8px 0 12px">Built from each author\'s details, in the order agreed ' +
+    (ao.meeting === 2 ? 'at the <a href="#/p/' + p.id + '/phase/' + RT.phaseIdx('authorship2') + '">Second Authorship Meeting</a>' : ao.meeting === 1 ? 'at the <a href="#/p/' + p.id + '/phase/' + RT.phaseIdx('authorship1') + '">First Authorship Meeting</a> (the second meeting has not recorded one yet)' : 'so far (no authorship meeting has recorded an order yet)') +
+    '. It follows the standard layout most medical journals ask for, and downloads as a Word document.</p>';
+  html += '<div class="tablewrap"><table class="tp-table"><tr><th>#</th><th>Author</th><th>ORCID iD</th><th>Details</th><th></th></tr>' + d.authors.map(function (a, i) {
+    var m = miss[a.id];
+    return '<tr><td>' + (i + 1) + '</td><td><b>' + esc(a.name) + '</b>' + (a.degrees ? ', ' + esc(a.degrees) : '') + (a.id === d.corresponding.id ? ' <span class="chip foryou">Corresponding</span>' : '') +
+      '<div class="small muted">' + esc([a.department, a.institution, a.country].filter(Boolean).join(', ') || 'No affiliation yet') + '</div></td>' +
+      '<td>' + (a.orcid ? '<a class="orcid" href="' + esc(RT.orcidUrl(a.orcid)) + '" target="_blank" rel="noopener">' + esc(a.orcid) + '</a>' : '<span class="bad-text small">Missing</span>') + '</td>' +
+      '<td>' + (m ? '<span class="small bad-text">Missing: ' + esc(m.join(', ')) + '</span>' : '<span class="small ok-text">Complete</span>') + '</td>' +
+      '<td><button class="btn sm" onclick="personModal(\'' + a.id + '\', true)">Edit details</button></td></tr>';
+  }).join('') + '</table></div>';
+  html += '<div class="tp-grid"><div class="field"><label>Corresponding author</label><select id="tp-corr" ' + (can ? '' : 'disabled') + ' onchange="saveTitlePage(\'' + p.id + '\',{corresponding:this.value})">' +
+    d.authors.map(function (a) { return '<option value="' + a.id + '"' + (a.id === d.corresponding.id ? ' selected' : '') + '>' + esc(a.name) + '</option>'; }).join('') + '</select></div>';
+  [['running_title', 'Running title', 'Short title, under 50 characters'], ['keywords', 'Keywords', '3 to 6, separated by semicolons'], ['word_count', 'Word count', '2500'], ['funding', 'Funding', 'None'], ['conflicts', 'Conflicts of interest', 'The authors declare no conflicts of interest.']].forEach(function (f) {
+    html += '<div class="field"><label>' + f[1] + '</label><input type="text" ' + (can ? '' : 'disabled') + ' placeholder="' + esc(f[2]) + '" value="' + esc(tp[f[0]] || '') + '" onchange="saveTitlePage(\'' + p.id + '\',{' + f[0] + ':this.value})"></div>';
+  });
+  html += '</div><h3 style="margin:16px 0 6px">Author contributions (CRediT)</h3>' + d.authors.map(function (a) {
+    var roles = ((tp.contributions || {})[a.id] || []).map(function (r) { var c = RT.CREDIT.find(function (x) { return x.key === r; }); return c ? c.label : r; });
+    return '<div class="credit-row"><b>' + esc(a.name) + '</b><span class="small ' + (roles.length ? '' : 'muted') + '">' + esc(roles.join(', ') || 'No roles chosen') + '</span>' +
+      (can ? '<button class="btn sm" onclick="creditModal(\'' + p.id + '\',\'' + a.id + '\')">Choose roles</button>' : '') + '</div>';
+  }).join('');
+  html += '<div class="row" style="flex-wrap:wrap;margin-top:16px"><button class="btn" onclick="previewTitlePage(\'' + p.id + '\')">Preview</button><button class="btn primary" onclick="downloadTitlePage(\'' + p.id + '\')">Download Word document</button></div>';
+  if (!can) html += '<p class="small muted" style="margin:10px 0 0">The lead and people assigned to this phase choose the corresponding author, contributions and journal details. Anyone can fill in their own author details.</p>';
+  return html + '</section>';
+}
+function saveTitlePage(pid, fields) { var r = RT.setTitlePage(db, pid, fields, me().id); if (!r.ok) { toast(r.error); render(); return; } persist(); render(); }
+function creditModal(pid, uid) {
+  var tp = RT.project(db, pid).title_page || {}, cur = (tp.contributions || {})[uid] || [];
+  modal('<h2>Contributions: ' + esc(user(uid).name) + '</h2><p class="small muted">CRediT roles, the standard way journals record who did what.</p><div class="credit-grid">' +
+    RT.CREDIT.map(function (c) { return '<label class="row" style="font-weight:500;color:var(--text)"><input type="checkbox" class="cr-cb" value="' + c.key + '"' + (cur.indexOf(c.key) >= 0 ? ' checked' : '') + '> ' + esc(c.label) + '</label>'; }).join('') +
+    '</div><div class="mfoot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="saveCredit(\'' + pid + '\',\'' + uid + '\')">Save</button></div>');
+}
+function saveCredit(pid, uid) {
+  var roles = []; document.querySelectorAll('.cr-cb:checked').forEach(function (c) { roles.push(c.value); });
+  var o = {}; o[uid] = roles; closeModal(); saveTitlePage(pid, { contributions: o });
+}
+function titlePageHtml(d) {
+  function aff(a) { return [a.department, a.institution, a.city, a.country].filter(Boolean).join(', '); }
+  var h = '<div class="doc-title" style="text-align:center;font-weight:700">' + esc(d.title) + '</div><h4>Authors and Affiliations:</h4><p><i>' + esc(d.authors.map(function (a) { return a.name; }).join(', ')) + '</i></p>';
+  d.authors.forEach(function (a) {
+    h += '<p><b>-' + esc(a.name) + '.' + (a.degrees ? ' ' + esc(a.degrees) + '.' : '') + '</b>' + (aff(a) ? '<br>' + esc(aff(a)) + '.' : '') +
+      (a.email || a.phone ? '<br>' + (a.email ? '<u>' + esc(a.email) + '</u>' : '') + (a.phone ? (a.email ? '. ' : '') + esc(a.phone) + '.' : '') : '') +
+      (a.orcid ? '<br>ORCID <u>' + esc(RT.orcidUrl(a.orcid)) + '</u>' : '') + '</p>';
+  });
+  var c = d.corresponding;
+  if (c) h += '<h4>Corresponding Author:</h4><p>' + esc(c.name + (c.degrees ? '. ' + c.degrees : '') + '.') + (aff(c) ? '<br>' + esc(aff(c)) + '.' : '') + (c.address ? '<br>Address: ' + esc(c.address) + '.' : '') +
+    (c.email ? '<br>Email: <u>' + esc(c.email) + '</u>' : '') + (c.phone ? '<br>Mobile number: ' + esc(c.phone) + '.' : '') + (c.orcid ? '<br>ORCID <u>' + esc(RT.orcidUrl(c.orcid)) + '</u>' : '') + '</p>';
+  if (d.contributions.length) h += '<h4>Author Contributions (CRediT):</h4><p>' + d.contributions.map(function (x) { return '<b>' + esc(x.name) + '</b>: ' + esc(x.roles.join(', ')) + '.'; }).join(' ') + '</p>';
+  [['running_title', 'Running title'], ['keywords', 'Keywords'], ['word_count', 'Word count'], ['funding', 'Funding'], ['conflicts', 'Conflicts of interest']].forEach(function (e) {
+    if (d.extras[e[0]]) h += '<p><b>' + e[1] + ':</b> ' + esc(d.extras[e[0]]) + '</p>';
+  });
+  return h;
+}
+function previewTitlePage(pid) {
+  var p = RT.project(db, pid), d = RT.titlePageData(db, pid);
+  closeModal();
+  var o = document.createElement('div'); o.className = 'overlay viewer-ov'; o.id = 'modal';
+  o.innerHTML = '<div class="viewer" role="dialog" aria-label="Title page preview"><div class="vh"><div class="ic" style="background:#2563eb">DOC</div><div class="vt"><b>Title page</b><small>' + esc(p.title) + '</small></div>' +
+    (d.complete ? '' : '<span class="chip demo">' + d.missing.length + ' missing</span>') +
+    '<div class="va"><button class="btn sm primary" onclick="downloadTitlePage(\'' + pid + '\')">Download Word document</button><button class="btn sm" onclick="closeModal()">Close</button></div></div>' +
+    '<div class="vb"><div class="paper">' + titlePageHtml(d) + '</div></div></div>';
+  o.addEventListener('click', function (e) { if (e.target === o) closeModal(); });
+  document.body.appendChild(o);
+}
+function downloadTitlePage(pid) {
+  var p = RT.project(db, pid), d = RT.titlePageData(db, pid), bytes = RT.buildTitlePageDocx(d);
+  var blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'Title page - ' + p.title.replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80).trim() + '.docx';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  toast(d.complete ? 'Title page downloaded' : 'Title page downloaded. Missing details are left out until authors add them.');
+}
+
+/* ---------- AI: journal hunting ---------- */
 var JOURNALS = {
   case_report: [
     { n: 'Journal of Medical Case Reports', why: 'Publishes case reports across all specialties and values clinically instructive presentations like this one.', types: ['Case report'], oa: true },
@@ -1343,7 +1510,7 @@ function toggleShortlist(pid, name) {
   persist(); render();
 }
 
-/* ---------- AI: submission assistant (phase 12) ---------- */
+/* ---------- AI: submission assistant (last phase) ---------- */
 var AI_TASKS = [
   { key: 'cover_letter_check', t: 'Check cover letter clarity', d: 'Suggests clearer wording. You decide what to keep.',
     s: 'Suggested edit to paragraph 2:\n\n"We believe this case is of interest to your readers because it describes an atypical presentation in an adolescent, which may delay diagnosis. It highlights the value of early echocardiography when fever persists without a clear source."\n\nReason: states the clinical message in the first sentence and removes repetition.' },

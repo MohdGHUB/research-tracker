@@ -404,6 +404,40 @@ h1{font-size:28px}
 .legend i{border-radius:1px}
 .archived-tog{margin-top:22px;color:var(--muted)}
 .field .dur-grid input[type=number]{width:72px;flex:none;padding:6px 8px}
+@media (max-width:560px){.hdr .theme-btn{display:none}}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:7px 14px;font-weight:600;color:var(--muted)}
+.seg button.on{background:var(--ink);color:var(--on-ink)}
+.doc.clickable{cursor:pointer}
+.doc.clickable:hover{border-color:var(--muted)}
+.doc.clickable:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.viewer-ov{padding:24px;align-items:stretch}
+.viewer{background:var(--surface);border-radius:8px;width:100%;max-width:900px;margin:0 auto;display:flex;flex-direction:column;max-height:calc(100vh - 48px);overflow:hidden;box-shadow:0 20px 50px rgba(31,29,26,.3)}
+.vh{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.vh .ic{width:34px;height:34px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:800;color:#fff;flex:none}
+.vt{flex:1;min-width:160px}.vt b{display:block;font-family:var(--serif);font-weight:400;font-size:17px}.vt small{color:var(--muted);font-size:12px}
+.va{display:flex;gap:6px;flex-wrap:wrap}
+.vb{overflow:auto;background:var(--surface2);padding:24px;flex:1}
+.paper{background:#fff;color:#1f1d1a;max-width:680px;margin:0 auto;padding:44px 52px;border:1px solid #e3ddd0;font-family:var(--serif);font-size:15.5px;line-height:1.6}
+.paper p{margin:0 0 12px}.paper h4{font-family:var(--serif);font-size:16.5px;margin:20px 0 6px}.paper ul,.paper ol{margin:0 0 12px;padding-left:22px}
+.doc-title{font-size:23px;line-height:1.3;margin-bottom:6px}
+.doc-sub{color:#6b665c;font-size:13.5px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.letterhead{text-align:center;border-bottom:2px solid #1f1d1a;padding-bottom:12px;margin-bottom:18px;font-size:18px}.letterhead small{font-size:12px;color:#6b665c}
+.doc-table-wrap{overflow-x:auto;margin:10px 0 14px}
+.doc-table{border-collapse:collapse;width:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:13px}
+.doc-table th,.doc-table td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+.doc-table th{background:var(--surface2);font-weight:600}
+.paper .doc-table th,.paper .doc-table td{border-color:#ddd6c8}.paper .doc-table th{background:#f0ebe0}
+.doc-table.kv th{width:38%}
+.doc-fig{width:100%;height:auto;margin:10px 0 14px;color:#1f1d1a}
+.sign-row{display:flex;justify-content:space-between;border-bottom:1px solid #1f1d1a;padding-top:34px;margin-bottom:6px;font-size:12.5px;font-family:sans-serif;color:#6b665c}
+.ok-text{color:var(--ok);font-weight:600}.bad-text{color:var(--bad);font-weight:600}
+.tree{font-size:13.5px;border:1px solid var(--line);border-radius:4px;padding:10px 14px;background:var(--surface2);overflow-wrap:anywhere}
+.tree .t1{padding-left:18px}.tree .t2{padding-left:36px;font-size:12.5px}
+.steps{padding-left:20px;margin:10px 0}.steps li{margin:10px 0}
+.copy-row{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}
+code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:var(--surface2);padding:2px 6px;border-radius:3px;overflow-wrap:anywhere}
+@media (max-width:640px){.viewer-ov{padding:0}.viewer{max-height:100vh;height:100vh;border-radius:0}.vb{padding:10px}.paper{padding:22px 18px;font-size:14.5px}.va{width:100%}}
 .person{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid var(--line)}
 .person:first-child{border-top:0}
 .person .pm{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -438,7 +472,7 @@ h1{font-size:28px}
 <div id="root"></div>
 <script src="research-tracker-core.js"></script>
 <script>
-var APP_VERSION = 'v0.9';
+var APP_VERSION = 'v1.0';
 var CLIENT_NAME = 'Your Research Unit';
 var db = null;
 var demoOpen = false;
@@ -517,6 +551,7 @@ function route() {
   var h = location.hash.replace(/^#\/?/, '').split('/');
   if (h[0] === 'p' && h[1]) return { name: 'project', pid: h[1], tab: h[2] || 'phase', idx: +(h[3] || 0) };
   if (h[0] === 'people') return { name: 'people' };
+  if (h[0] === 'settings') return { name: 'settings' };
   return { name: 'home' };
 }
 function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
@@ -540,6 +575,7 @@ function draw() {
   if (!me()) { root.innerHTML = signinView() + demoBar(); return; }
   var r = route(), body;
   if (r.name === 'people') body = peopleView();
+  else if (r.name === 'settings') body = settingsView();
   else if (r.name === 'project' && RT.project(db, r.pid) && RT.isMember(db, r.pid, me().id)) body = projectView(r);
   else body = homeView();
   root.innerHTML = header() + '<main>' + body + '</main>' + demoBar();
@@ -561,8 +597,9 @@ function header() {
   return '<header class="hdr">' +
     '<div class="brand" onclick="go(\'#/home\')"><div class="mark">' + ICON.logo + '</div><div class="brand-t"><b>Research Tracker<span class="ver">' + APP_VERSION + '</span></b><small>' + esc(CLIENT_NAME) + '</small></div></div>' +
     '<div class="sp"></div>' +
-    '<button class="iconbtn" onclick="toggleTheme()" aria-label="Toggle theme">' + (dark ? ICON.sun : ICON.moon) + '</button>' +
+    '<button class="iconbtn theme-btn" onclick="toggleTheme()" aria-label="Toggle theme">' + (dark ? ICON.sun : ICON.moon) + '</button>' +
     '<button class="iconbtn' + (route().name === 'people' ? ' on' : '') + '" onclick="go(\'#/people\')" aria-label="People" title="People">' + ICON.people + '</button>' +
+    '<button class="iconbtn' + (route().name === 'settings' ? ' on' : '') + '" onclick="go(\'#/settings\')" aria-label="Settings" title="Settings">' + ICON.gear + '</button>' +
     '<button class="iconbtn" onclick="openNotifications()" aria-label="Notifications">' + ICON.bell + (unread ? '<span class="badge">' + unread + '</span>' : '') + '</button>' +
     '<button class="me" onclick="signOut()" title="Sign out">' + avatar(u, 30) + '<span class="nm">' + esc(u.name) + '</span></button>' +
     '</header>';
@@ -630,6 +667,130 @@ function folderCard(p) {
     '<div class="prog"><i style="width:' + Math.round(done / 12 * 100) + '%"></i></div>' +
     '<div class="fbot">' + avatars(members(p.id), 26) + '<span>' + (s.status === 'completed' ? 'Finished ' : 'Forecast finish ') + fmtDate(s.forecastFinish) + '</span></div>' +
     '</button>';
+}
+
+/* ---------- document viewer (demo documents, no Drive needed) ---------- */
+function openDoc(docId) {
+  var d = db.documents.find(function (x) { return x.id === docId; }); if (!d) return;
+  var ph = RT.phaseById(db, d.phase_id), p = RT.project(db, ph.project_id), dv = RT.driveState(db);
+  var st = DOC_STYLE[d.kind] || DOC_STYLE.doc;
+  closeModal();
+  var o = document.createElement('div'); o.className = 'overlay viewer-ov'; o.id = 'modal';
+  o.innerHTML = '<div class="viewer" role="dialog" aria-label="' + esc(d.name) + '">' +
+    '<div class="vh"><div class="ic" style="background:' + st[1] + '">' + st[0] + '</div><div class="vt"><b>' + esc(d.name) + '</b><small>' +
+    (dv.connected ? esc(RT.drivePath(db, ph.id)) : 'Not in Google Drive yet') + '</small></div>' +
+    '<span class="chip demo">Demo document</span>' +
+    '<div class="va"><button class="btn sm" onclick="toast(\'Opens in Google Docs for editing in the full version\')">Edit in Google Docs</button>' +
+    '<button class="btn sm" onclick="toast(\'Opens the file in Google Drive in the full version\')">Open in Drive</button>' +
+    '<button class="btn sm" onclick="closeModal()" aria-label="Close">Close</button></div></div>' +
+    '<div class="vb"><div class="paper">' + docContent(d, p, ph) + '</div></div></div>';
+  o.addEventListener('click', function (e) { if (e.target === o) closeModal(); });
+  document.body.appendChild(o);
+}
+function docContent(d, p, ph) {
+  var n = d.name.toLowerCase(), lead = user(p.lead_id), date = fmtDate(ph.actual_start || ph.planned_start), type = typeLabel(p.type);
+  var team = members(p.id).map(function (id) { return user(id).name; }).join(', ');
+  function h(t) { return '<h4>' + esc(t) + '</h4>'; }
+  function para(t) { return '<p>' + esc(t) + '</p>'; }
+  var top = '<div class="doc-title">' + esc(p.title) + '</div>';
+  if (/figure|\.png|\.jpe?g/.test(n)) {
+    return top + '<p class="doc-sub">Figure 1. Clinical timeline (sample figure)</p>' +
+      '<svg viewBox="0 0 600 170" class="doc-fig" role="img" aria-label="Sample clinical timeline"><line x1="30" y1="85" x2="570" y2="85" stroke="currentColor" stroke-width="2"/>' +
+      [['Day 1', 'Fever onset'], ['Day 4', 'Rash, red eyes'], ['Day 6', 'Admitted'], ['Day 7', 'Echo, IVIG given'], ['Week 6', 'Echo normal']].map(function (e, i) {
+        var x = 50 + i * 125; return '<circle cx="' + x + '" cy="85" r="7" fill="currentColor"/><text x="' + x + '" y="60" text-anchor="middle" font-size="14" font-weight="600" fill="currentColor">' + e[0] + '</text><text x="' + x + '" y="115" text-anchor="middle" font-size="12.5" fill="currentColor">' + e[1] + '</text>';
+      }).join('') + '</svg>' + para('Sample figure made for the demo. In the full version the real image from Google Drive appears here.');
+  }
+  if (/sheet|\.xlsx|table/.test(n)) {
+    var rows = [['R-001', 67, 'F', 2, 'Yes', 6], ['R-002', 72, 'M', 1, 'Yes', 5], ['R-003', 81, 'F', 3, 'No', 11], ['R-004', 59, 'M', 1, 'Yes', 4], ['R-005', 77, 'F', 2, 'No', 9], ['R-006', 70, 'F', 1, 'Yes', 6]];
+    var headers = /literature/.test(n) ? ['Study', 'Year', 'Design', 'n', 'Outcome', 'Notes'] : ['Record ID', 'Age', 'Sex', 'Days to mobilise', 'Early mobilisation', 'Length of stay (days)'];
+    if (/literature/.test(n)) rows = [['Trial A', 2021, 'RCT', 120, 'Healing at 12 weeks', 'Single centre'], ['Trial B', 2022, 'RCT', 86, 'Wound area reduction', 'Open label'], ['Trial C', 2023, 'Cohort', 240, 'Time to healing', 'Retrospective'], ['Trial D', 2024, 'RCT', 150, 'Complete healing', 'Multicentre']];
+    return top + '<p class="doc-sub">' + esc(d.name) + ' &middot; sample data, de-identified</p><div class="doc-table-wrap"><table class="doc-table"><tr>' + headers.map(function (x) { return '<th>' + esc(x) + '</th>'; }).join('') + '</tr>' +
+      rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>' +
+      para('Sample rows made for the demo. Record IDs replace names and file numbers, so no patient can be identified.');
+  }
+  if (/approval letter/.test(n)) {
+    return '<div class="letterhead">Institutional Research Ethics Committee<br><small>Sample letter for the demo</small></div>' +
+      '<p class="doc-sub">' + esc(date) + ' &middot; Ref: IREC/' + p.id.replace(/\W/g, '').toUpperCase().slice(0, 8) + '/2026</p>' +
+      para('Dear ' + lead.name + ',') +
+      para('Re: ' + p.title) +
+      para('The Committee reviewed your application for this ' + type.toLowerCase() + ' study and is pleased to grant approval for the protocol, data collection sheet and supporting documents submitted.') +
+      h('Conditions of approval') + '<ul><li>Data must be de-identified before analysis.</li><li>Any change to the protocol must be submitted for review before it is put in place.</li><li>A progress report is due in 12 months.</li></ul>' +
+      para('Yours sincerely,') + para('Chair, Institutional Research Ethics Committee');
+  }
+  if (/consent/.test(n)) {
+    return top + '<p class="doc-sub">Participant information and consent form (sample)</p>' +
+      h('What is this study about?') + para('We are inviting you to take part in a research study. Please read this information carefully and ask us about anything that is not clear.') +
+      h('What will happen if I take part?') + para('You will continue your usual care. With your permission we will record information from your routine visits.') +
+      h('Do I have to take part?') + para('No. Taking part is your choice, and you can withdraw at any time without it affecting your care.') +
+      h('Consent') + '<div class="sign-row"><span>Participant signature</span><span>Date</span></div><div class="sign-row"><span>Researcher signature</span><span>Date</span></div>';
+  }
+  if (/application/.test(n)) {
+    return top + '<p class="doc-sub">Ethics application form (sample)</p>' +
+      '<table class="doc-table kv"><tr><th>Principal investigator</th><td>' + esc(lead.name) + '</td></tr><tr><th>Study type</th><td>' + esc(type) + '</td></tr><tr><th>Research team</th><td>' + esc(team) + '</td></tr><tr><th>Planned start</th><td>' + esc(fmtDate(p.start_date)) + '</td></tr><tr><th>Identifiable data</th><td>No, data will be de-identified at collection</td></tr></table>' +
+      h('Summary of the study') + para('This study will look at ' + p.title.charAt(0).toLowerCase() + p.title.slice(1) + ', using a ' + type.toLowerCase() + ' design.');
+  }
+  if (/manuscript/.test(n)) {
+    return top + '<p class="doc-sub">' + esc(team) + '</p>' +
+      h('Abstract') + para('Background: Atypical presentations can delay diagnosis. Case: We describe an adolescent with prolonged fever and late mucocutaneous signs. Outcome: Treatment was started on day 7 and follow-up echocardiography was normal. Conclusion: Early echocardiography should be considered when fever persists without a clear source.') +
+      h('Introduction') + para('Sample manuscript text written for the demo. In the full version the real document from Google Drive appears here, and Edit opens it in Google Docs.') +
+      h('Case presentation') + para('A previously well adolescent presented with five days of fever...');
+  }
+  if (/outline/.test(n)) {
+    return top + '<p class="doc-sub">Case report outline (sample)</p><ol><li>Title and keywords</li><li>Abstract (under 250 words)</li><li>Introduction: why this case matters</li><li>Case presentation and timeline</li><li>Discussion and learning points</li><li>Patient consent statement</li><li>References</li></ol>';
+  }
+  if (/protocol|proposal|plan/.test(n)) {
+    return top + '<p class="doc-sub">' + esc(d.name.replace(/\.\w+$/, '')) + ' &middot; ' + esc(type) + ' study &middot; PI: ' + esc(lead.name) + '</p>' +
+      h('1. Background') + para('Sample text written for the demo. This section explains what is already known and the gap this study will fill.') +
+      h('2. Aims') + '<ul><li>Primary: to measure the main outcome in the study population.</li><li>Secondary: to describe related outcomes and complications.</li></ul>' +
+      h('3. Methods') + '<table class="doc-table kv"><tr><th>Design</th><td>' + esc(type) + '</td></tr><tr><th>Setting</th><td>Single centre</td></tr><tr><th>Data</th><td>De-identified at collection</td></tr><tr><th>Analysis</th><td>Descriptive statistics and regression, led by the study statistician</td></tr></table>' +
+      h('4. Timeline') + para('Planned to finish on ' + fmtDate(RT.summary(db, p.id).plannedFinish) + ', following the 12 phases in the Research Tracker.');
+  }
+  return top + '<p class="doc-sub">' + esc(d.name) + '</p>' + para('This file was added in the demo, so it has no contents. In the full version the real file from Google Drive opens here: PDFs and images directly in the app, and Word, Excel and Google Docs in Google\'s preview.');
+}
+
+/* ---------- settings ---------- */
+function settingsView() {
+  var d = RT.driveState(db), by = d.connected_by && user(d.connected_by);
+  var html = '<h1>Settings</h1><p class="sub">Settings for the whole app. Anyone signed in can change them.</p>';
+  html += '<section class="card"><div class="row between" style="flex-wrap:wrap"><h2 style="margin:0">' + ICON.drive.replace('<svg', '<svg width="20" height="20" style="vertical-align:-4px;margin-right:8px"') + 'Google Drive</h2>' +
+    '<span class="' + (d.connected ? 'ok-text' : 'bad-text') + '">' + (d.connected ? 'Connected' : 'Not connected') + '</span></div>';
+  if (d.connected) {
+    html += '<p class="small muted" style="margin:10px 0 14px">All project documents live in one Google Drive folder. The app reads it through its own Google service account, so files added straight into Drive show up in the right phase too.</p>' +
+      '<table class="doc-table kv"><tr><th>Top folder</th><td>' + esc(d.folder) + '</td></tr><tr><th>Owned by</th><td>' + esc(d.owner) + '</td></tr><tr><th>App\'s Google account</th><td><code>' + esc(d.service_account) + '</code></td></tr><tr><th>Connected</th><td>' + esc(fmtDate(d.connected_at)) + (by ? ' by ' + esc(by.name) : '') + '</td></tr></table>' +
+      '<h3 style="margin-top:18px">Folder layout</h3><p class="small muted" style="margin:0 0 8px">Made by the app: one folder per project, with a numbered folder for each phase.</p>' +
+      '<div class="tree"><div>' + esc(d.folder) + '/</div>' + db.projects.filter(function (p) { return !p.archived; }).map(function (p, i) {
+        return '<div class="t1">' + esc(p.title) + '/</div>' + (i === 0 ? RT.projectPhases(db, p.id).slice(0, 4).map(function (ph) { return '<div class="t2">' + esc(('0' + ph.idx).slice(-2) + ' ' + RT.phaseName(ph.idx, p.type)) + '/</div>'; }).join('') + '<div class="t2 muted">... 8 more phase folders</div>' : '');
+      }).join('') + '</div>' +
+      '<div class="row" style="flex-wrap:wrap;margin-top:16px"><button class="btn" onclick="toast(\'Connection working. The app can read and add files in ' + esc(d.folder) + '.\')">Check connection</button><button class="btn danger" onclick="disconnectModal()">Disconnect</button></div>';
+  } else {
+    html += '<p class="small muted" style="margin:10px 0 4px">Connect once for the whole app. Nobody else needs to connect anything.</p><ol class="steps">' +
+      '<li><b>Create a folder</b> called <i>Research Tracker</i> in Google Drive. Best in your institution\'s Shared Drive, so it doesn\'t belong to one person.</li>' +
+      '<li><b>Share the folder</b> with the app\'s Google account as an Editor:<div class="copy-row"><code id="sa">' + esc(d.service_account) + '</code><button class="btn sm" onclick="copySa()">Copy</button></div></li>' +
+      '<li><b>Paste the folder\'s link</b> below and press Connect.</li></ol>' +
+      '<div class="field"><label>Folder link</label><input type="text" id="drive-url" placeholder="https://drive.google.com/drive/folders/..." autocomplete="off"></div>' +
+      '<div class="small" id="drive-err" style="color:var(--bad);min-height:18px;margin-top:6px"></div>' +
+      '<div class="row" style="flex-wrap:wrap"><button class="btn primary" onclick="connectDrive()">Connect</button><button class="btn ghost" onclick="document.getElementById(\'drive-url\').value=\'https://drive.google.com/drive/folders/1ResearchTrackerDemo\'">Use a sample link</button></div>' +
+      '<p class="small muted" style="margin-top:12px">Demo: nothing is sent to Google. In the full version the app checks it can open the folder, then creates the project and phase folders.</p>';
+  }
+  html += '</section>';
+  var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  html += '<section class="card" style="margin-top:16px"><div class="row between" style="flex-wrap:wrap"><h2 style="margin:0">Appearance</h2>' +
+    '<div class="seg"><button class="' + (dark ? '' : 'on') + '" onclick="if(document.documentElement.getAttribute(\'data-theme\')===\'dark\')toggleTheme()">Light</button><button class="' + (dark ? 'on' : '') + '" onclick="if(document.documentElement.getAttribute(\'data-theme\')!==\'dark\')toggleTheme()">Dark</button></div></div>' +
+    '<p class="small muted" style="margin:8px 0 0">Saved on this device only.</p></section>';
+  return html;
+}
+function copySa() {
+  var t = document.getElementById('sa').textContent;
+  try { navigator.clipboard.writeText(t).then(function () { toast('Copied'); }, function () { toast(t); }); } catch (e) { toast(t); }
+}
+function connectDrive() {
+  var r = RT.connectDrive(db, document.getElementById('drive-url').value, me().id);
+  if (!r.ok) { document.getElementById('drive-err').textContent = r.error; return; }
+  persist(); render(); toast('Google Drive connected. Project and phase folders are ready.');
+}
+function disconnectModal() {
+  modal('<h2>Disconnect Google Drive?</h2><p class="small muted" style="margin-top:8px">The files stay in Google Drive. The app stops showing them until it is connected again.</p>' +
+    '<div class="mfoot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn danger-fill" onclick="RT.disconnectDrive(db, me().id);persist();closeModal();render();toast(\'Google Drive disconnected\')">Disconnect</button></div>');
 }
 
 /* ---------- people ---------- */
@@ -817,7 +978,8 @@ function phaseTab(p, idx) {
   html += '<section class="card"><div class="row between"><h3 style="margin:0">Documents</h3>' + (canEdit ? '<button class="btn sm" onclick="addDoc(\'' + ph.id + '\')">' + ICON.plus + ' Add document</button>' : '') + '</div><div style="margin-top:12px">' +
     (docs.length ? docs.map(function (d) {
       var st = DOC_STYLE[d.kind] || DOC_STYLE.doc;
-      return '<div class="doc"><div class="ic" style="background:' + st[1] + '">' + st[0] + '</div><div class="dn">' + esc(d.name) + '<small>Google Drive</small></div><button class="btn sm" onclick="driveDoc()">Open in Google Drive</button></div>';
+      var dv = RT.driveState(db).connected;
+      return '<div class="doc clickable" onclick="openDoc(\'' + d.id + '\')" role="button" tabindex="0" onkeydown="if(event.key===\'Enter\')openDoc(\'' + d.id + '\')"><div class="ic" style="background:' + st[1] + '">' + st[0] + '</div><div class="dn">' + esc(d.name) + '<small>' + (dv ? 'Google Drive &middot; ' + esc(('0' + ph.idx).slice(-2) + ' ' + shortName(ph.idx, p.type)) + ' folder' : 'Not in Google Drive yet. Connect Drive in Settings.') + '</small></div><span class="btn sm">View</span></div>';
     }).join('') : '<div class="muted small">No documents yet.</div>') + '</div></section>';
   // notes
   html += '<section class="card"><h3>Notes</h3><textarea class="notes" ' + (canEdit ? '' : 'disabled') + ' placeholder="' + (canEdit ? 'Add notes for the team' : 'Only the lead and assignees can edit notes') + '" oninput="saveNotes(\'' + ph.id + '\', this.value)">' + esc(ph.notes) + '</textarea></section>';

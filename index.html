@@ -493,7 +493,7 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:var
 <div id="root"></div>
 <script src="research-tracker-core.js"></script>
 <script>
-var APP_VERSION = 'v2.0';
+var APP_VERSION = 'v2.1';
 var CLIENT_NAME = 'Your Research Unit';
 var db = null;
 var demoOpen = false;
@@ -637,7 +637,7 @@ function signinView() {
     '<button class="btn" onclick="pickUser(\'google\')">' + ICON.google + ' Continue with Google</button>' +
     '<button class="btn" onclick="pickUser(\'email\')">' + ICON.mail + ' Sign in with email</button>' +
     '<div class="features"><div>Projects as folders</div><div>' + RT.N + ' research phases</div><div>Team reminders</div><div>Planned vs actual timeline</div><div>Team chat</div><div>Ethical AI support</div></div>' +
-    '</div><p class="fine">Demo version. Sign-in is simulated and no data leaves this device.</p>' +
+    '</div><p class="fine">Demo version. Sign-in is simulated and no data leaves this device. <a href="privacy.html">Privacy policy</a></p>' +
     '</div></div>';
 }
 var ROLE_HINT = { u_layla: 'Principal investigator, leads 3 projects', u_hind: 'Researcher, leads the case report', u_kiet: 'Researcher, literature and proposals', u_priya: 'Statistician', u_duy: 'Research assistant, signs in with email' };

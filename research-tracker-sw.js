@@ -1,6 +1,6 @@
 // Research Tracker service worker.
 // App shell: network first, cached copy only when offline, so a new version shows without a hard refresh.
-var CACHE = 'rt-v2.0';
+var CACHE = 'rt-v2.1';
 var SHELL = ['./', 'research-tracker-core.js', 'research-tracker-manifest.json', 'research-tracker-icon-192.png', 'research-tracker-icon-512.png', 'research-tracker-apple-touch-icon.png'];
 
 self.addEventListener('install', function (event) {
